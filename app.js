@@ -1,8 +1,4 @@
-import { ALBUM_METADATA, GROUPS, SELECTIONS, STICKERS, TEAM_COLORS, TEAM_FLAG_STYLES, TEAM_FLAG_EMOJIS } from "./data.js";
-
-function getTeamFlagStyle(teamCode, fallbackColor = "#c2c6d3") {
-  return TEAM_FLAG_STYLES[teamCode] || TEAM_COLORS[teamCode] || fallbackColor;
-}
+import { GROUPS, SELECTIONS, STICKERS, TEAM_FLAG_EMOJIS } from "./data.js";
 
 function getTeamFlagEmoji(teamCode) {
   return TEAM_FLAG_EMOJIS[teamCode] || "🏳️";
@@ -37,16 +33,6 @@ const SECTION_ICONS = {
   especiales: "auto_awesome",
   "coca-cola": "local_drink",
   stats: "query_stats",
-};
-
-const SECTION_SHORT = {
-  inicio: "Inicio",
-  all: "Álbum",
-  repetidos: "Repetidos",
-  faltantes: "Faltan",
-  especiales: "Especiales",
-  "coca-cola": "Coca",
-  stats: "Stats",
 };
 
 
@@ -345,10 +331,6 @@ function applyStaticTranslations() {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-function stripLeadingEmojiLabel(value) {
-  return String(value || "").replace(/^\p{Extended_Pictographic}+\s*/u, "").trim();
-}
-
 const VALID_STICKER_IDS = new Set(STICKERS.map((sticker) => sticker.id));
 
 export const state = {
@@ -499,16 +481,6 @@ function loadConfig() {
     // fall through to defaults
   }
   return { ...DEFAULT_SUPABASE_CONFIG };
-}
-
-function saveConfig(config) {
-  // Issue #8: wrap in try/catch — localStorage throws in private browsing (Safari)
-  // and when the storage quota is exceeded.
-  try {
-    window.localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(config));
-  } catch (e) {
-    console.warn("saveConfig: could not write to localStorage:", e);
-  }
 }
 
 function loadViewState() {
@@ -1535,8 +1507,6 @@ function renderHomeView(stats) {
   const content = document.querySelector("#collection-content");
   const pct = stats.porcentaje.toFixed(1);
 
-  const topGroups = [...stats.byGroup].sort((a, b) => b.progress - a.progress).slice(0, 3);
-
   const groupsGrid = GROUPS.map((group) => {
     const groupStats = stats.byGroup.find((g) => g.key === group.letter);
     const groupPct = groupStats ? groupStats.progress.toFixed(0) : 0;
@@ -1729,7 +1699,6 @@ function renderGroupedByGroupAndTeam(stickers) {
         .map(([teamKey, teamStickers]) => {
           const obtained = teamStickers.filter((s) => s.obtenido).length;
           const first = teamStickers[0];
-          const teamAccent = first?.colorPais || groupColor;
           const teamCode = first?.equipoCodigo || "";
           const teamPages = [...new Set(teamStickers.map(s => s.pagina))].sort((a, b) => a - b);
           const pageLabel = teamPages.length ? ` <span class="team-header__pages">· ${t("page_abbr")} ${teamPages.join(", ")}</span>` : "";
