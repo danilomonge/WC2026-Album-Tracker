@@ -15,14 +15,18 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Anybody:wght@400;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anybody:wght@400;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" />
+    <!--
+      Tailwind 4 puts its utilities in cascade layers, and unlayered CSS always beats layered CSS.
+      Google's icon stylesheet sets font-size, line-height and display on .material-symbols-outlined,
+      so it is imported into the lowest layer: utilities such as text-[20px] or hidden keep winning, as in v3.
+    -->
+    <style>
+      @layer vendor, theme, base, components, utilities;
+      @import url("https://fonts.googleapis.com/css2?family=Anybody:wght@400;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap") layer(vendor);
+      @import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap") layer(vendor);
+    </style>
 
     <link rel="stylesheet" href="./tailwind.css" />
     <link rel="stylesheet" href="./styles.css" />
@@ -31,15 +35,15 @@
   <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
     <!-- TOP BAR: logo + search + auth -->
     <nav
-      class="fixed top-0 left-0 right-0 z-40 bg-surface border-b border-outline-variant shadow-sm h-14 px-4 md:px-8 flex items-center justify-between gap-2 sm:gap-4"
+      class="fixed top-0 left-0 right-0 z-40 bg-surface border-b border-outline-variant shadow-xs h-14 px-4 md:px-8 flex items-center justify-between gap-2 sm:gap-4"
     >
-      <button id="logo-home" class="flex items-center gap-2 font-display text-xl sm:text-2xl md:text-3xl font-black text-primary tracking-tight whitespace-nowrap hover:opacity-80 transition-opacity flex-shrink-0">
+      <button id="logo-home" class="flex items-center gap-2 font-display text-xl sm:text-2xl md:text-3xl font-black text-primary tracking-tight whitespace-nowrap hover:opacity-80 transition-opacity shrink-0">
         <span class="logo-home__brand"><img class="logo-home__ball" src="./wc26-ball-premium.png?v=9" alt="" aria-hidden="true" />WC2026</span><span class="hidden sm:inline"> Collector</span>
       </button>
 
       <div class="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <!-- Mobile search toggle -->
-        <button id="mobile-search-toggle" class="sm:hidden flex-shrink-0 inline-flex items-center justify-center text-on-surface-variant p-2 rounded-full hover:bg-surface-container transition-colors" title="Buscar">
+        <button id="mobile-search-toggle" class="sm:hidden shrink-0 inline-flex items-center justify-center text-on-surface-variant p-2 rounded-full hover:bg-surface-container transition-colors" title="Buscar">
           <span class="material-symbols-outlined leading-none">search</span>
         </button>
 
@@ -61,16 +65,16 @@
 
         <button
           id="auth-trigger"
-          class="bg-primary text-on-primary font-label text-xs sm:text-sm font-bold px-3 sm:px-4 py-2 rounded-full hover:bg-primary-container transition-colors shadow-sm max-w-[7.5rem] sm:max-w-none truncate"
+          class="bg-primary text-on-primary font-label text-xs sm:text-sm font-bold px-3 sm:px-4 py-2 rounded-full hover:bg-primary-container transition-colors shadow-xs max-w-30 sm:max-w-none truncate"
         >
           Iniciar sesión
         </button>
         <!-- Mobile-only DB connection dot (hidden on sm+, updated by renderStatus) -->
-        <span id="mobile-sync-dot" class="sm:hidden flex-shrink-0 mobile-sync-dot" data-state="offline" aria-hidden="true"></span>
+        <span id="mobile-sync-dot" class="sm:hidden shrink-0 mobile-sync-dot" data-state="offline" aria-hidden="true"></span>
 
         <button
           id="sign-out-button"
-          class="inline-flex items-center justify-center flex-shrink-0 text-on-surface-variant p-2 rounded-full transition-colors opacity-30 cursor-not-allowed pointer-events-none"
+          class="inline-flex items-center justify-center shrink-0 text-on-surface-variant p-2 rounded-full transition-colors opacity-30 cursor-not-allowed pointer-events-none"
           title="Cerrar sesión"
         >
           <span class="material-symbols-outlined leading-none">logout</span>
@@ -79,7 +83,7 @@
     </nav>
 
     <!-- Mobile search panel (slides down below header) -->
-    <div id="mobile-search-panel" class="sm:hidden fixed top-14 left-0 right-0 z-30 bg-surface border-b border-outline-variant shadow-sm px-3 py-2 hidden">
+    <div id="mobile-search-panel" class="sm:hidden fixed top-14 left-0 right-0 z-30 bg-surface border-b border-outline-variant shadow-xs px-3 py-2 hidden">
       <div class="relative">
         <input
           id="mobile-query-input"
@@ -107,7 +111,7 @@
       <main class="flex-1 overflow-y-auto pitch-bg min-h-0">
         <div class="max-w-6xl mx-auto px-4 md:px-8 py-4 md:py-6 space-y-4">
           <!-- HEADER CARD -->
-          <header id="album-header" hidden class="bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-sm p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <header id="album-header" hidden class="bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-xs p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div>
               <p class="font-label text-xs text-on-surface-variant uppercase tracking-wider">Panini FIFA World Cup 2026</p>
               <h1 id="section-title" class="font-display text-3xl md:text-5xl font-black text-primary tracking-tight mt-1">
@@ -131,7 +135,7 @@
           <div id="read-only-banner" class="banner" data-tone="muted"></div>
 
           <!-- CONTROLS -->
-          <section id="controls-panel" hidden class="bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-sm p-4 md:p-6 space-y-4">
+          <section id="controls-panel" hidden class="bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-xs p-4 md:p-6 space-y-4">
             <div id="filter-chips" class="flex flex-wrap gap-2"></div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <label data-i18n="group_by" class="flex flex-col gap-1 text-xs font-label font-bold uppercase tracking-wider text-on-surface-variant">
@@ -172,7 +176,7 @@
           <div id="stats-summary" class="grid grid-cols-2 gap-3"></div>
         </div>
 
-        <div class="border-t border-outline-variant pt-6 mt-6 space-y-3">
+        <div class="border-t border-outline-variant pt-6 space-y-3">
           <h4 data-i18n="actions" class="font-label text-xs font-bold text-on-surface-variant uppercase tracking-wider">Acciones</h4>
           <button
             id="download-missing-pdf"
@@ -231,7 +235,7 @@
     ></nav>
 
     <!-- AUTH MODAL -->
-    <div id="auth-modal" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm hidden items-center justify-center p-4" hidden>
+    <div id="auth-modal" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs hidden items-center justify-center p-4" hidden>
       <div class="bg-surface-container-lowest rounded-2xl shadow-2xl w-full max-w-md p-6 relative">
         <button
           class="absolute top-3 right-3 w-8 h-8 rounded-full bg-surface-container hover:bg-surface-variant flex items-center justify-center text-on-surface-variant"
@@ -291,7 +295,7 @@
               class="bg-surface-container border border-outline-variant rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:border-primary"
             />
           </label>
-          <div class="flex justify-end -mt-2">
+          <div class="flex justify-end">
             <button
               id="forgot-password"
               type="button"

@@ -1047,9 +1047,10 @@
   flex-direction: column;
   gap: 10px;
 }
-/* Anula el space-y-10 de Tailwind para las cards del home */
-#collection-content:has(.home-hero) > * + * {
+/* Anula el space-y-10 de Tailwind para las cards del home (v4 lo aplica como margin-bottom) */
+#collection-content:has(.home-hero) > * {
   margin-top: 0 !important;
+  margin-bottom: 0 !important;
 }
 
 /* Home card wrapper */

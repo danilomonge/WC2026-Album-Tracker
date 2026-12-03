@@ -190,7 +190,7 @@ The repository brand uses `wc26-ball-premium.png`. GitHub does not provide a sep
 | `index.html` | SPA shell, authentication modal, and CSP. |
 | `app.js` | State, UI, i18n, authentication, synchronization, statistics, and PDF export. |
 | `data.js` | Fixed catalog of 992 stickers and album metadata. |
-| `tailwind.input.css`, `tailwind.config.cjs`, `tailwind.css` | Tailwind source and compiled output. |
+| `tailwind.input.css`, `tailwind.css` | Tailwind 4 source (theme tokens included) and compiled output. |
 | `styles.css` | Custom component and visual styles. |
 | `serve.mjs` | Minimal local server with path-traversal protection. |
 | `tests/app.test.js`, `tests/favicon.test.js` | 22 tests covering catalog behavior, security/auth recovery helpers, and branding assets. |
