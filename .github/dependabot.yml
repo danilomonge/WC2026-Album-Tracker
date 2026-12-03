@@ -7,8 +7,10 @@ updates:
     labels:
       - dependencies
     ignore:
-      # Tailwind 4 replaces the JS config and CLI used by build:css; migrate on purpose, not via a bot PR.
+      # A new Tailwind major changes the generated CSS; migrate on purpose, not via a bot PR.
       - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@tailwindcss/cli"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
