@@ -335,4 +335,3 @@ export function mountHome() {
   layout();
   teardown = () => { abort.abort(); if (frame) cancelAnimationFrame(frame); };
 }
-
