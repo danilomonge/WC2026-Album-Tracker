@@ -1,9 +1,6 @@
-import { GROUPS, SELECTIONS, STICKERS, TEAM_FLAG_EMOJIS } from "./data.js";
-
-function getTeamFlagEmoji(teamCode) {
-  return TEAM_FLAG_EMOJIS[teamCode] || "🏳️";
-}
-
+import { GROUPS, SELECTIONS, STICKERS } from "./data.js";
+import { artSprite, flag, icon, inkOn, stickerArt, tilt } from "./album-art.js";
+import { homeMarkup, mountHome, unmountHome } from "./home-album.js";
 
 const STORAGE_KEYS = {
   config: "panini-supabase-config",
@@ -24,17 +21,6 @@ const SECTION_LABELS = {
   "coca-cola": "Coca-Cola",
   stats: "Estadísticas",
 };
-
-const SECTION_ICONS = {
-  inicio: "home",
-  all: "menu_book",
-  repetidos: "swap_horiz",
-  faltantes: "star_outline",
-  especiales: "auto_awesome",
-  "coca-cola": "local_drink",
-  stats: "query_stats",
-};
-
 
 const FILTER_LABELS = {
   todos: "Todos",
@@ -72,11 +58,18 @@ const TRANSLATIONS = {
     // Sidebar stats
     obtained:"Obtenidos", missing:"Faltantes", duplicates:"Repetidos",
     yet_to_paste:"aún por pegar", available_for_trade:"disponibles para cambio", pct_of_album:"% del álbum",
-    global_progress:"Progreso global", stickers_visible:"stickers visibles", stickers_visible_short:"stickers visibles",
+    global_progress:"Progreso global", sticker_visible:"cromo a la vista", stickers_visible:"cromos a la vista", stickers_visible_short:"stickers visibles",
     // Sidebar actions
     actions:"Acciones", pdf_missing:"PDF de faltantes", pdf_duplicates:"PDF de repetidos",
     sign_in_register:"Iniciar sesión / registro", reset_progress:"Reiniciar progreso",
     sync_note:"Tu progreso se sincroniza en la nube cuando inicias sesión.",
+    disclaimer:"Proyecto independiente para coleccionistas. No está afiliado, patrocinado ni respaldado por Panini, FIFA o Coca-Cola; sus marcas pertenecen a sus dueños.",
+    nav_label:"Secciones", index_label:"Índice por grupo", search_label:"Buscar", close:"Cerrar", sign_out:"Cerrar sesión",
+    sort_and_filter:"Ordenar y acotar", tab_all:"Todo", clear_filters:"Quitar filtros", see_album:"Ver el álbum",
+    "card.badge":"Escudo", "card.team_photo":"Foto de equipo", "card.missing":"te falta", "card.owned":"pegado", "card.dupes":"repetidos", "stats.sheet":"Los 992 huecos",
+    "stats.sheet_desc":"Cada fila es una selección y cada cuadro, un cromo. Toca una fila para abrirla en el álbum.",
+    "empty.none_duplicates":"Todavía no tienes repetidos","empty.none_duplicates_desc":"Cuando toques un cromo que ya está pegado, aparecerá aquí con la cantidad que te sobra.",
+    "empty.all_done":"No te falta ninguno","empty.all_done_desc":"Todos los huecos están llenos.",
     language_label:"Idioma", language:"Idioma",
     // Stats view
     "stats.overview":"Panorama general","stats.completed":"Completado",
@@ -119,21 +112,15 @@ const TRANSLATIONS = {
     "auth.error.link_expired":"Este link ha expirado. Solicita uno nuevo desde el formulario.",
     "auth.error.password_mismatch":"Las contraseñas no coinciden.",
     "auth.error.network":"Error de conexión. Comprueba tu internet e inténtalo de nuevo.",
-    "home.album_title":"Mi álbum","home.groups":"Los 12 grupos","home.tournament":"Formato del torneo",
-    "home.venues_title":"Sedes","home.album_structure":"Estructura del álbum",
-    "home.selections":"selecciones","home.groups_count":"grupos","home.matches":"partidos","home.venues":"sedes",
-    "home.obtained":"obtenidos","home.missing":"faltantes","home.duplicates":"repetidos",
-    "home.specials":"especiales","home.total":"stickers totales",
+    "home.album_title":"Mi álbum",
+    "home.obtained":"obtenidos",
     "home.stage.group":"Fase de grupos",
-    "home.stage.group_desc":"12 grupos de 4 equipos · 48 partidos · Los 2 primeros de cada grupo + 8 mejores terceros clasifican",
-    "home.stage.r32":"Ronda de 32","home.stage.r32_desc":"32 equipos · primera eliminatoria directa de la historia del mundial",
+    "home.stage.group_desc":"12 grupos de 4 equipos y 72 partidos. Pasan los 2 primeros de cada grupo y los 8 mejores terceros.",
+    "home.stage.r32":"Ronda de 32","home.stage.r32_desc":"32 equipos. Es la primera vez que el Mundial tiene esta ronda.",
     "home.stage.r16":"Octavos de final","home.stage.r16_desc":"16 equipos",
     "home.stage.qf":"Cuartos de final","home.stage.qf_desc":"8 equipos",
     "home.stage.sf":"Semifinales","home.stage.sf_desc":"4 equipos",
-    "home.stage.final":"Final","home.stage.final_desc":"MetLife Stadium · East Rutherford, NJ · 19 Jul 2026",
-    "home.album.total":"stickers totales","home.album.selections":"selecciones · 1 Logo + 1 Foto de equipo + 18 jugadores",
-    "home.album.specials":"especiales FWC · países sede, museos FIFA, leyendas",
-    "home.album.coke":"Coca-Cola Germany · edición exclusiva Alemania",
+    "home.stage.final":"Final","home.stage.final_desc":"MetLife Stadium, East Rutherford (NJ), 19 de julio de 2026",
     // Toasts / confirms
     "confirm.reset":"¿Seguro que quieres borrar todo tu progreso sincronizado?",
     "toast.sync_error":"No pudimos sincronizar tu progreso. Intenta de nuevo en unos segundos.",
@@ -171,10 +158,17 @@ const TRANSLATIONS = {
     "banner.not_signed_in":"Read-only mode. Sign in to mark stickers, generate PDFs and sync your progress.",
     obtained:"Collected", missing:"Missing", duplicates:"Duplicates",
     yet_to_paste:"still to paste", available_for_trade:"available for trade", pct_of_album:"% of album",
-    global_progress:"Global progress", stickers_visible:"stickers visible", stickers_visible_short:"stickers visible",
+    global_progress:"Global progress", sticker_visible:"sticker in view", stickers_visible:"stickers in view", stickers_visible_short:"stickers visible",
     actions:"Actions", pdf_missing:"PDF of missing", pdf_duplicates:"PDF of duplicates",
     sign_in_register:"Sign in / Register", reset_progress:"Reset progress",
     sync_note:"Your progress syncs to the cloud when you sign in.",
+    disclaimer:"Independent project for collectors. Not affiliated with, sponsored by or endorsed by Panini, FIFA or Coca-Cola; their trademarks belong to their owners.",
+    nav_label:"Sections", index_label:"Index by group", search_label:"Search", close:"Close", sign_out:"Sign out",
+    sort_and_filter:"Sort and narrow down", tab_all:"All", clear_filters:"Clear filters", see_album:"See the album",
+    "card.badge":"Badge", "card.team_photo":"Team photo", "card.missing":"missing", "card.owned":"pasted", "card.dupes":"duplicates", "stats.sheet":"All 992 slots",
+    "stats.sheet_desc":"Each row is a team and each square a sticker. Tap a row to open it in the album.",
+    "empty.none_duplicates":"No duplicates yet","empty.none_duplicates_desc":"Tap a sticker you have already pasted and it will show up here with your spare count.",
+    "empty.all_done":"Nothing missing","empty.all_done_desc":"Every slot is filled.",
     language_label:"Language", language:"Language",
     "stats.overview":"Overview","stats.completed":"Completed",
     "stats.by_category":"By category","stats.team":"Selections",
@@ -214,21 +208,15 @@ const TRANSLATIONS = {
     "auth.error.link_expired":"This link has expired. Please request a new one from the form.",
     "auth.error.password_mismatch":"Passwords do not match.",
     "auth.error.network":"Connection error. Check your internet and try again.",
-    "home.album_title":"My album","home.groups":"The 12 groups","home.tournament":"Tournament format",
-    "home.venues_title":"Venues","home.album_structure":"Album structure",
-    "home.selections":"selections","home.groups_count":"groups","home.matches":"matches","home.venues":"venues",
-    "home.obtained":"collected","home.missing":"missing","home.duplicates":"duplicates",
-    "home.specials":"specials","home.total":"total stickers",
+    "home.album_title":"My album",
+    "home.obtained":"collected",
     "home.stage.group":"Group stage",
-    "home.stage.group_desc":"12 groups of 4 teams · 48 matches · Top 2 from each group + 8 best third-place teams advance",
-    "home.stage.r32":"Round of 32","home.stage.r32_desc":"32 teams · first-ever direct knockout round in World Cup history",
+    "home.stage.group_desc":"12 groups of 4 teams and 72 matches. The top 2 of each group and the 8 best third-placed teams advance.",
+    "home.stage.r32":"Round of 32","home.stage.r32_desc":"32 teams. The first World Cup to have this round.",
     "home.stage.r16":"Round of 16","home.stage.r16_desc":"16 teams",
     "home.stage.qf":"Quarter-finals","home.stage.qf_desc":"8 teams",
     "home.stage.sf":"Semi-finals","home.stage.sf_desc":"4 teams",
-    "home.stage.final":"Final","home.stage.final_desc":"MetLife Stadium · East Rutherford, NJ · 19 Jul 2026",
-    "home.album.total":"total stickers","home.album.selections":"selections · 1 Logo + 1 Team photo + 18 players",
-    "home.album.specials":"FWC specials · host nations, FIFA museums, legends",
-    "home.album.coke":"Coca-Cola Germany · Germany exclusive edition",
+    "home.stage.final":"Final","home.stage.final_desc":"MetLife Stadium, East Rutherford (NJ), 19 July 2026",
     "confirm.reset":"Are you sure you want to delete all your synced progress?",
     "toast.sync_error":"Could not sync your progress. Please try again in a few seconds.",
     "toast.sign_in_required":"Sign in to save your progress.",
@@ -318,17 +306,20 @@ function applyStaticTranslations() {
   });
   // Auth modal dynamic labels — re-apply current mode translations
   if (document.querySelector("#auth-title")) switchAuthMode(state.authMode);
-  // Language toggle button flags
-  const fromFlag = document.querySelector("#lang-from-flag");
-  const toFlag   = document.querySelector("#lang-to-flag");
-  if (fromFlag) {
-    fromFlag.textContent = state.lang === "es" ? "🇪🇸" : "🇬🇧";
-    fromFlag.setAttribute("data-lang", state.lang === "es" ? "es" : "en");
-  }
-  if (toFlag) {
-    toFlag.textContent   = state.lang === "es" ? "🇬🇧" : "🇪🇸";
-    toFlag.setAttribute("data-lang", state.lang === "es" ? "en" : "es");
-  }
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll("[data-i18n-label]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nLabel));
+    if (el.tagName === "BUTTON") el.title = t(el.dataset.i18nLabel);
+  });
+  // El botón de idioma ofrece el otro idioma, escrito en ese idioma.
+  const other = state.lang === "es" ? ["en", "EN", "Switch to English"] : ["es", "ES", "Cambiar a español"];
+  document.querySelectorAll(".tool[data-lang-toggle]").forEach((el) => {
+    el.innerHTML = `<span lang="${other[0]}">${other[1]}</span>`;
+    el.setAttribute("aria-label", other[2]);
+    el.title = other[2];
+  });
+  const langLabel = document.querySelector("#lang-label");
+  if (langLabel) langLabel.textContent = state.lang === "es" ? "Español → English" : "English → Español";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -774,6 +765,12 @@ function sortStickers(stickers) {
   });
 }
 
+function sectionName(sticker) {
+  if (sticker.equipoCodigo === "FWC") return `${t("especiales")} FWC`;
+  if (sticker.equipoCodigo === "CC") return "Coca-Cola Germany";
+  return tCountry(sticker.equipoCodigo);
+}
+
 function groupStickers(stickers, mode) {
   const sorted = sortStickers(stickers);
   const groups = new Map();
@@ -785,7 +782,7 @@ function groupStickers(stickers, mode) {
 
     if (mode === "selection") {
       key = sticker.pais;
-      label = `${tCountry(sticker.equipoCodigo)} · ${t("page_abbr")} ${sticker.paginaInicioSeleccion}`;
+      label = sectionName(sticker);
     } else if (mode === "page") {
       key = `page-${sticker.pagina}`;
       label = `${t("page_full")} ${sticker.pagina}`;
@@ -859,11 +856,14 @@ function openAuthModal() {
   document.querySelector("#auth-password").value = "";
   document.querySelector("#auth-password-confirm").value = "";
   clearAuthError();
+  openAuthModal.trigger = document.activeElement;
   openModal("#auth-modal");
+  document.querySelector("#auth-email").focus();
 }
 
 function closeAuthModal() {
   closeModal("#auth-modal");
+  openAuthModal.trigger?.focus?.();
   switchAuthMode("login");
   document.querySelector("#auth-email").value = "";
   document.querySelector("#auth-password").value = "";
@@ -1265,23 +1265,18 @@ function patchStickerCard(stickerId, sticker) {
 
   article.classList.toggle("is-owned", sticker.obtenido);
   article.classList.toggle("is-missing", !sticker.obtenido);
+  article.querySelector(".sticker-card__surface")?.setAttribute("aria-label", stickerLabel(sticker));
+  article.classList.toggle("has-dupes", sticker.repetidos > 0);
+  const badge = article.querySelector(".sticker-card__badge");
+  if (badge) badge.textContent = sticker.repetidos > 0 ? `+${sticker.repetidos}` : "";
 
-  const wrap = article.closest(".sticker-card-wrap");
-  if (wrap) {
-    let badge = wrap.querySelector(".sticker-card__badge");
-    if (sticker.repetidos > 0) {
-      if (badge) {
-        badge.textContent = `+${sticker.repetidos}`;
-      } else {
-        badge = document.createElement("span");
-        badge.className = "sticker-card__badge";
-        badge.textContent = `+${sticker.repetidos}`;
-        wrap.insertBefore(badge, wrap.querySelector(".sticker-card__remove"));
-      }
-    } else if (badge) {
-      badge.remove();
-    }
-  }
+  // Los contadores de la página y del índice acompañan al cromo recién pegado.
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    const [kind, key] = el.dataset.count.split(":");
+    if (sticker[kind] !== key) return;
+    const set = state.stickers.filter((item) => item[kind] === key);
+    el.textContent = `${set.filter((item) => item.obtenido).length} / ${set.length}`;
+  });
 }
 
 async function updateSticker(stickerId, updater) {
@@ -1354,13 +1349,15 @@ function renderSelectOptions() {
   groupSelect.innerHTML = `
     <option value="all">${t("all_groups")}</option>
     ${GROUPS.map((group) => `<option value="${escapeHtml(group.letter)}">${t("group_letter")} ${escapeHtml(group.letter)}</option>`).join("")}
+    <option value="Especiales">${t("especiales")} FWC</option>
+    <option value="Coca-Cola">Coca-Cola</option>
   `;
   groupSelect.value = state.selectedGroup;
 
   teamSelect.innerHTML = `
     <option value="all">${t("all_selections")}</option>
     ${getSelectionOptions(state.selectedGroup)
-      .map((team) => `<option value="${escapeHtml(team.country)}">${escapeHtml(team.country)}</option>`)
+      .map((team) => `<option value="${escapeHtml(team.country)}">${escapeHtml(tCountry(team.code))}</option>`)
       .join("")}
   `;
   if (!getSelectionOptions(state.selectedGroup).some((team) => team.country === state.selectedTeam)) {
@@ -1377,22 +1374,41 @@ function renderSelectOptions() {
 
 function renderSectionTabs() {
   const sections = Object.keys(SECTION_LABELS);
-  const desktopTabs = sections.map(value => `
-    <button class="section-tab ${state.section === value ? "is-active" : ""}" data-section="${value}">
-      <span class="material-symbols-outlined">${SECTION_ICONS[value]}</span>
-      <span>${escapeHtml(t("short." + value))}</span>
+  const tab = (className, withIcon) => (value) => `
+    <button type="button" class="${className} ${state.section === value ? "is-active" : ""}" data-section="${value}"${state.section === value ? ' aria-current="page"' : ""}>
+      ${withIcon ? icon(value) : ""}<span>${escapeHtml(t("short." + value))}</span>
+    </button>
+  `;
+  const focused = document.activeElement?.closest?.("#section-tabs, #mobile-nav");
+  document.querySelector("#section-tabs").innerHTML = sections.map(tab("section-tab", false)).join("");
+  document.querySelector("#mobile-nav").innerHTML = sections.map(tab("mobile-tab", true)).join("");
+  focused?.querySelector(".is-active")?.focus({ preventScroll: true });
+}
+
+// Uñeros del álbum: navegan por grupo y a la vez dicen cuánto hay pegado.
+function renderIndexTabs(stats) {
+  const nav = document.querySelector("#index-tabs");
+  const count = (key) => {
+    const set = state.stickers.filter((sticker) => sticker.grupo === key);
+    return `${set.filter((sticker) => sticker.obtenido).length} / ${set.length}`;
+  };
+  const tabs = [
+    ["all", t("tab_all"), "#14121a", `${stats.obtenidos} / ${stats.total}`],
+    ...GROUPS.map((group) => [group.letter, group.letter, group.color, count(group.letter)]),
+    ["Especiales", "FWC", "#0f4c81", count("Especiales")],
+    ["Coca-Cola", "Coca", "#cc2b24", count("Coca-Cola")],
+  ];
+  nav.innerHTML = tabs.map(([key, label, color, total]) => `
+    <button type="button" class="index-tab ${state.selectedGroup === key ? "is-active" : ""}" data-index-group="${key}"
+      aria-pressed="${state.selectedGroup === key}" style="--ink:${color};--on:${inkOn(color)}">
+      <b>${escapeHtml(label)}</b><small ${key === "all" ? 'id="index-total"' : `data-count="grupo:${key}"`}>${total}</small>
     </button>
   `).join("");
-
-  const mobileTabs = sections.map(value => `
-    <button class="mobile-tab ${state.section === value ? "is-active" : ""}" data-section="${value}" title="${escapeHtml(t(value))}">
-      <span class="material-symbols-outlined">${SECTION_ICONS[value]}</span>
-      <span>${escapeHtml(t("short." + value))}</span>
-    </button>
-  `).join("");
-
-  document.querySelector("#section-tabs").innerHTML = desktopTabs;
-  document.querySelector("#mobile-nav").innerHTML = mobileTabs;
+  // En móvil el índice se desliza: el grupo elegido siempre queda a la vista.
+  const active = nav.querySelector(".is-active");
+  if (active && (active.offsetLeft < nav.scrollLeft || active.offsetLeft + active.offsetWidth > nav.scrollLeft + nav.clientWidth)) {
+    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  }
 }
 
 function renderStatus() {
@@ -1434,32 +1450,28 @@ function renderStatus() {
     authButton.textContent = t("read_only");
     authButton.disabled = true;
     disabledClasses.forEach(c => authButton.classList.add(c));
-    signOutButton.classList.add("opacity-30", "cursor-not-allowed", "pointer-events-none");
-    signOutButton.classList.remove("hover:text-primary", "hover:bg-primary");
+    signOutButton.classList.add("hidden");
     signOutButton.disabled = true;
     setBannerMessage(t("banner.file_protocol"), "warning");
   } else if (!state.session) {
     authButton.textContent = t("sign_in");
     authButton.disabled = false;
     disabledClasses.forEach(c => authButton.classList.remove(c));
-    signOutButton.classList.add("opacity-30", "cursor-not-allowed", "pointer-events-none");
-    signOutButton.classList.remove("hover:text-primary");
+    signOutButton.classList.add("hidden");
     signOutButton.disabled = true;
     setBannerMessage(t("banner.not_signed_in"), "muted");
   } else {
     authButton.textContent = state.session.user.email.split("@")[0];
     authButton.disabled = true;
     disabledClasses.forEach(c => authButton.classList.add(c));
-    signOutButton.classList.remove("opacity-30", "cursor-not-allowed", "pointer-events-none");
-    signOutButton.classList.add("hover:text-primary");
+    signOutButton.classList.remove("hidden");
     signOutButton.disabled = false;
     setBannerMessage("", "success");
   }
 
 
-  syncStatus.innerHTML = state.isSyncing
-    ? `<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> ${t("syncing")}`
-    : `<span class="w-2 h-2 rounded-full bg-secondary"></span> ${t("synced")}`;
+  syncStatus.textContent = state.isSyncing ? t("syncing") : t(state.session ? "synced" : "read_only");
+  syncStatus.dataset.state = state.isSyncing ? "syncing" : state.session ? "synced" : "offline";
 
   // Mobile connection dot — state: "synced" | "syncing" | "offline" | "error"
   if (mobileDot) {
@@ -1487,78 +1499,69 @@ function renderOverview(stats) {
   const detailEl = document.querySelector("#progress-detail");
   if (percentEl) percentEl.textContent = `${pct}%`;
   if (barEl) barEl.style.width = `${pct}%`;
-  if (detailEl) detailEl.textContent = `${stats.obtenidos} / ${stats.total} stickers`;
+  if (detailEl) detailEl.textContent = `${stats.obtenidos} / ${stats.total}`;
 
-  document.querySelector("#stats-summary").innerHTML = `
-    <article class="metric-card tone-success">
-      <span>${t("obtained")}</span>
-      <strong>${escapeHtml(stats.obtenidos)}</strong>
-      <small>${escapeHtml(pct)}${t("pct_of_album")}</small>
-    </article>
-    <article class="metric-card tone-error">
-      <span>${t("missing")}</span>
-      <strong>${escapeHtml(stats.faltantes)}</strong>
-      <small>${t("yet_to_paste")}</small>
-    </article>
-    <article class="metric-card tone-duplicates">
-      <span>${t("duplicates")}</span>
-      <strong>${escapeHtml(stats.repetidos)}</strong>
-      <small>${t("available_for_trade")}</small>
-    </article>
-    <article class="metric-card tone-coke">
-      <span>Coca-Cola</span>
-      <strong>${escapeHtml(stats.cocaCola.obtenidos)}/${escapeHtml(stats.cocaCola.total)}</strong>
-      <small>${escapeHtml(stats.cocaCola.repetidos)} ${t("duplicates").toLowerCase()}</small>
-    </article>
-  `;
+  const indexTotal = document.querySelector("#index-total");
+  if (indexTotal) indexTotal.textContent = `${stats.obtenidos} / ${stats.total}`;
+
+  document.querySelector("#stats-summary").innerHTML = [
+    [stats.obtenidos, t("obtained")],
+    [stats.faltantes, t("missing")],
+    [stats.repetidos, t("duplicates")],
+    [`${stats.cocaCola.obtenidos}/${stats.cocaCola.total}`, "Coca-Cola"],
+  ].map(([value, label]) => `<p><b>${escapeHtml(value)}</b> ${escapeHtml(label)}</p>`).join("");
+}
+
+// El catálogo nombra escudos y fotos en inglés ("Mexico Logo"); en la página ya
+// se ve de qué selección son, así que basta con decir qué es cada uno.
+function stickerName(sticker) {
+  if (sticker.tipo === "Escudo") return t("card.badge");
+  if (sticker.tipo === "Team Photo") return t("card.team_photo");
+  return sticker.nombre;
+}
+
+function stickerLabel(sticker) {
+  const status = !sticker.obtenido
+    ? t("card.missing")
+    : sticker.repetidos > 0
+      ? `${t("card.owned")}, ${sticker.repetidos} ${t("card.dupes")}`
+      : t("card.owned");
+  return `${sticker.numero}, ${stickerName(sticker)}: ${status}`;
 }
 
 function renderStickerCard(sticker) {
-  const authClass = state.session ? "" : " is-locked";
-  const statusClass = sticker.obtenido ? "is-owned" : "is-missing";
-  const specialClass = isSpecialSticker(sticker) ? " is-special" : "";
-  const cokeClass = isCocaColaSticker(sticker) ? " is-coke" : "";
-  const accent = sticker.colorPais || sticker.colorGrupo || "#c2c6d3";
-  const typePill = sticker.tipo && sticker.tipo !== "Normal"
-    ? `<span class="type-pill">${escapeHtml(sticker.tipo)}</span>`
-    : "";
+  const classes = [
+    "sticker-card",
+    sticker.obtenido ? "is-owned" : "is-missing",
+    sticker.repetidos > 0 ? "has-dupes" : "",
+    sticker.tipo === "Team Photo" ? "is-wide" : "",
+    sticker.tipo !== "Normal" ? "is-special" : "",
+  ].filter(Boolean).join(" ");
+  // Issue #16: escape everything that comes from the catalog.
+  const safeId = escapeHtml(sticker.id);
+  const code = sticker.equipoCodigo;
+  const position = escapeHtml(sticker.numero.replace(code, "") || sticker.numero);
+  const art = stickerArt(sticker);
 
-  // Issue #16: escape all data-attribute values and CSS custom properties to
-  // prevent attribute injection if catalog data ever contains unexpected chars.
-  const safeId    = escapeHtml(sticker.id);
-  const safeGrupo = escapeHtml(sticker.grupo);
-  // CSS custom property values: restrict to safe color strings (hex/rgb/named).
-  const safeAccent      = /^[#a-zA-Z0-9(),%. ]+$/.test(accent)             ? accent             : "#c2c6d3";
-  const safeGroupAccent = /^[#a-zA-Z0-9(),%. ]+$/.test(sticker.colorGrupo) ? sticker.colorGrupo : "#c2c6d3";
-
-  // The badge and remove button are placed OUTSIDE the <article> (which has
-  // overflow:hidden) but inside a position:relative wrapper, so they are never clipped.
+  // El hueco impreso y el cromo comparten sitio: marcarlo solo cambia de clase
+  // y el cromo cae encima sin volver a pintar la página.
   return `
-    <div class="sticker-card-wrap">
-      <article
-        class="sticker-card ${statusClass}${specialClass}${cokeClass}${authClass}"
-        data-sticker-id="${safeId}"
-        data-group="${safeGrupo}"
-        style="--team-accent:${safeAccent};--group-accent:${safeGroupAccent}"
-      >
-        <button type="button" class="sticker-card__surface" data-action="toggle-sticker" data-sticker-id="${safeId}">
-          <div class="sticker-card__top">
-            ${typePill}
-            <span class="number-plate">${escapeHtml(sticker.numero)}</span>
-            <span class="page-pill">P${escapeHtml(sticker.pagina)}</span>
-            ${isCocaColaSticker(sticker) ? `<span class="sticker-card__tag">Coca-Cola ${escapeHtml(sticker.numero.replace("CC", ""))}</span>` : ""}
-          </div>
-          <div class="sticker-card__bottom">
-            <span class="sticker-card__id">${escapeHtml(sticker.id)}</span>
-            <strong class="sticker-card__name">${escapeHtml(sticker.nombre)}</strong>
-          </div>
-        </button>
-      </article>
-      ${sticker.repetidos > 0 ? `<span class="sticker-card__badge">+${escapeHtml(sticker.repetidos)}</span>` : ""}
-      <button type="button" class="sticker-card__remove" data-action="correct-sticker" data-sticker-id="${safeId}" aria-label="${escapeHtml(t("card.correct"))} ${safeId}">
-        <span class="sticker-card__remove-icon"></span>
+    <article class="${classes}" data-sticker-id="${safeId}" data-group="${escapeHtml(sticker.grupo)}" style="--field:${art.field};--r:${tilt(sticker.id)}deg">
+      <button type="button" class="sticker-card__surface" data-action="toggle-sticker" data-sticker-id="${safeId}" aria-label="${escapeHtml(stickerLabel(sticker))}">
+        <span class="slot" aria-hidden="true">
+          <span class="slot__code">${escapeHtml(code)}</span>
+          <b class="slot__num">${position}</b>
+          <span class="slot__name">${escapeHtml(stickerName(sticker))}</span>
+          <span class="slot__page">${t("page_abbr")} ${escapeHtml(sticker.pagina)}</span>
+        </span>
+        <span class="cromo ${art.foil ? "is-foil" : ""}" aria-hidden="true">
+          <span class="cromo__art">${art.figure}<span class="cromo__num"><small>${escapeHtml(code)}</small> ${position}</span></span>
+          <span class="cromo__label">${escapeHtml(stickerName(sticker))}</span>
+        </span>
+        <span class="sticker-card__badge" aria-hidden="true">${sticker.repetidos > 0 ? `+${escapeHtml(sticker.repetidos)}` : ""}</span>
       </button>
-    </div>
+      <button type="button" class="sticker-card__remove" data-action="correct-sticker" data-sticker-id="${safeId}" aria-label="${escapeHtml(t("card.correct"))} ${safeId}"></button>
+    </article>
   `;
 }
 
@@ -1582,236 +1585,107 @@ const WC2026_VENUES = [
 ];
 
 function renderHomeView(stats) {
-  const content = document.querySelector("#collection-content");
-  const pct = stats.porcentaje.toFixed(1);
+  document.querySelector("#collection-content").innerHTML = homeMarkup({
+    stats,
+    stickers: state.stickers,
+    lang: state.lang,
+    signedIn: Boolean(state.session),
+    tCountry: (code) => escapeHtml(tCountry(code)),
+    t,
+    venues: WC2026_VENUES,
+  });
+  mountHome();
+}
 
-  const groupsGrid = GROUPS.map((group) => {
-    const groupStats = stats.byGroup.find((g) => g.key === group.letter);
-    const groupPct = groupStats ? groupStats.progress.toFixed(0) : 0;
-    const teamPills = group.teams
-      .map(
-        (t) =>
-          `<span class="home-team-pill"><span class="home-team-pill__emoji">${getTeamFlagEmoji(t.code)}</span>${escapeHtml(t.code)}</span>`,
-      )
-      .join("");
-    return `
-      <div class="home-group-card" style="--group-accent:${group.color}">
-        <div class="home-group-card__header">
-          <span class="home-group-card__letter">${t("group_letter")} ${escapeHtml(group.letter)}</span>
-          <span class="home-group-card__pct">${groupPct}%</span>
-        </div>
-        <div class="home-group-card__teams">${teamPills}</div>
-        <div class="home-group-card__bar">
-          <span style="width:${groupPct}%;background:${group.color}"></span>
-        </div>
+/** Una selección completa se dibuja como en el papel: su doble página, 10 + 10. */
+function renderTeamSpread(teamStickers) {
+  const sorted = sortStickers(teamStickers);
+  const first = sorted[0];
+  const color = first.colorGrupo;
+  const page = first.paginaInicioSeleccion;
+  const cards = sorted.map(renderStickerCard);
+  return `
+    <section class="team-spread" style="--ink:${color};--on:${inkOn(color)}">
+      <div class="page page--l">
+        <header class="team-title">
+          ${flag(first.equipoCodigo)}
+          <h3 class="${tCountry(first.equipoCodigo).length > 11 ? "is-long" : ""}">${escapeHtml(tCountry(first.equipoCodigo))}</h3>
+          <p>${t("group_letter")} ${escapeHtml(first.grupo)}</p>
+        </header>
+        ${cards.slice(0, 10).join("")}
+        <span class="folio">${page}</span>
       </div>
-    `;
-  }).join("");
-
-  const venueRows = WC2026_VENUES.map(
-    (v) => `
-      <div class="home-venue-row">
-        <span class="home-venue-row__city">${escapeHtml(v.city)}</span>
-        <span class="home-venue-row__country">${escapeHtml(v.country)}</span>
-        <span class="home-venue-row__cap">${escapeHtml(v.capacity)}</span>
-      </div>
-    `,
-  ).join("");
-
-  content.innerHTML = `
-    <!-- HERO -->
-    <section class="home-hero">
-      <div class="home-hero__inner">
-        <p class="home-hero__eyebrow">Panini Official · ${state.lang === "en" ? "Germany Edition" : "Edición Alemania"}</p>
-        <h1 class="home-hero__title">FIFA World Cup 2026™</h1>
-        <p class="home-hero__dates">11 Jun – 19 Jul 2026</p>
-        <div class="home-hero__hosts">
-          <span class="home-host-badge home-host-badge--usa">${state.lang === "en" ? "United States" : "Estados Unidos"}</span>
-          <span class="home-host-badge home-host-badge--can">${state.lang === "en" ? "Canada" : "Canadá"}</span>
-          <span class="home-host-badge home-host-badge--mex">${state.lang === "en" ? "Mexico" : "México"}</span>
-        </div>
-      </div>
-      <div class="home-hero__kpis">
-        <div class="home-kpi"><strong>48</strong><small>${t("home.selections")}</small></div>
-        <div class="home-kpi"><strong>12</strong><small>${t("home.groups_count")}</small></div>
-        <div class="home-kpi"><strong>104</strong><small>${t("home.matches")}</small></div>
-        <div class="home-kpi"><strong>16</strong><small>${t("home.venues")}</small></div>
-      </div>
-    </section>
-
-    <!-- ALBUM PROGRESS -->
-    <section class="home-card home-card--dark">
-      <h2 class="home-card__title">${t("home.album_title")}</h2>
-      <div class="home-album-bar">
-        <div class="home-album-bar__track">
-          <div class="home-album-bar__fill" style="width:${pct}%"></div>
-        </div>
-        <span class="home-album-bar__pct">${pct}%</span>
-      </div>
-      <div class="home-album-metrics">
-        <div class="home-album-metric home-album-metric--owned">
-          <strong>${escapeHtml(stats.obtenidos)}</strong><span>${t("home.obtained")}</span>
-        </div>
-        <div class="home-album-metric home-album-metric--missing">
-          <strong>${escapeHtml(stats.faltantes)}</strong><span>${t("home.missing")}</span>
-        </div>
-        <div class="home-album-metric home-album-metric--duplicates">
-          <strong>${escapeHtml(stats.repetidos)}</strong><span>${t("home.duplicates")}</span>
-        </div>
-        <div class="home-album-metric home-album-metric--coke">
-          <strong>${escapeHtml(stats.cocaCola.obtenidos)}/${escapeHtml(stats.cocaCola.total)}</strong><span>Coca-Cola</span>
-        </div>
-        <div class="home-album-metric home-album-metric--specials">
-          <strong>${escapeHtml(stats.especiales.obtenidos)}/${escapeHtml(stats.especiales.total)}</strong><span>${t("home.specials")}</span>
-        </div>
-        <div class="home-album-metric home-album-metric--total">
-          <strong>${escapeHtml(stats.total)}</strong><span>${t("home.total")}</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- GROUPS GRID -->
-    <section class="home-card home-card--dark">
-      <h2 class="home-card__title">${t("home.groups")}</h2>
-      <div class="home-groups-grid">${groupsGrid}</div>
-    </section>
-
-    <!-- TOURNAMENT FORMAT + VENUES -->
-    <div class="home-two-col">
-      <section class="home-card home-card--dark">
-        <h2 class="home-card__title">${t("home.tournament")}</h2>
-        <ol class="home-format-list">
-          <li>
-            <span class="home-format-list__label">${t("home.stage.group")}</span>
-            <span class="home-format-list__desc">${t("home.stage.group_desc")}</span>
-          </li>
-          <li>
-            <span class="home-format-list__label">${t("home.stage.r32")}</span>
-            <span class="home-format-list__desc">${t("home.stage.r32_desc")}</span>
-          </li>
-          <li>
-            <span class="home-format-list__label">${t("home.stage.r16")}</span>
-            <span class="home-format-list__desc">${t("home.stage.r16_desc")}</span>
-          </li>
-          <li>
-            <span class="home-format-list__label">${t("home.stage.qf")}</span>
-            <span class="home-format-list__desc">${t("home.stage.qf_desc")}</span>
-          </li>
-          <li>
-            <span class="home-format-list__label">${t("home.stage.sf")}</span>
-            <span class="home-format-list__desc">${t("home.stage.sf_desc")}</span>
-          </li>
-          <li>
-            <span class="home-format-list__label">${t("home.stage.final")}</span>
-            <span class="home-format-list__desc">${t("home.stage.final_desc")}</span>
-          </li>
-        </ol>
-      </section>
-
-      <section class="home-card home-card--dark">
-        <h2 class="home-card__title">${t("home.venues_title")} (${WC2026_VENUES.length})</h2>
-        <div class="home-venues">${venueRows}</div>
-      </section>
-    </div>
-
-    <!-- ALBUM STRUCTURE -->
-    <section class="home-card home-card--dark">
-      <h2 class="home-card__title">${t("home.album_structure")}</h2>
-      <div class="home-album-structure">
-        <div class="home-structure-item home-structure-item--total">
-          <span class="home-structure-item__num">992</span>
-          <span class="home-structure-item__label">${t("home.album.total")}</span>
-        </div>
-        <div class="home-structure-item home-structure-item--accent">
-          <span class="home-structure-item__num">48 × 20</span>
-          <span class="home-structure-item__label">${t("home.album.selections")}</span>
-        </div>
-        <div class="home-structure-item home-structure-item--specials">
-          <span class="home-structure-item__num">20</span>
-          <span class="home-structure-item__label">${t("home.album.specials")}</span>
-        </div>
-        <div class="home-structure-item home-structure-item--coke">
-          <span class="home-structure-item__num">12</span>
-          <span class="home-structure-item__label">${t("home.album.coke")}</span>
-        </div>
+      <div class="page page--r">
+        ${cards.slice(10).join("")}
+        <p class="team-count"><b data-count="equipoCodigo:${escapeHtml(first.equipoCodigo)}">${sorted.filter((s) => s.obtenido).length} / 20</b></p>
+        <span class="folio">${page + 1}</span>
       </div>
     </section>
   `;
 }
 
-function renderGroupedByGroupAndTeam(stickers) {
-  const sorted = sortStickers(stickers);
+/** Listas parciales (faltan, repetidos, búsquedas): tira densa por selección. */
+function renderTeamStrip(teamStickers, title) {
+  const sorted = sortStickers(teamStickers);
+  const first = sorted[0];
+  const color = first.colorGrupo;
+  const pages = [...new Set(sorted.map((s) => s.pagina))];
+  return `
+    <section class="team-strip" data-kind="${escapeHtml(title ? "" : first.equipoCodigo)}" style="--ink:${color};--on:${inkOn(color)}">
+      <header>
+        ${title ? "" : flag(first.equipoCodigo)}
+        <h3>${escapeHtml(title ?? sectionName(first))}</h3>
+        <p>${title ? "" : `${t("page_abbr")} ${pages.join(", ")}`}</p>
+        <b>${sorted.length}</b>
+      </header>
+      <div class="sticker-grid">${sorted.map(renderStickerCard).join("")}</div>
+    </section>
+  `;
+}
 
+const isWholeTeam = (teamStickers) => teamStickers.length === 20 && teamStickers[0].tipo === "Escudo";
+
+function renderTeam(teamStickers) {
+  return state.section === "all" && isWholeTeam(teamStickers)
+    ? renderTeamSpread(teamStickers)
+    : renderTeamStrip(teamStickers);
+}
+
+function renderGroupedByGroupAndTeam(stickers) {
   const groupMap = new Map();
-  sorted.forEach((sticker) => {
-    const groupKey = sticker.grupo;
-    if (!groupMap.has(groupKey)) groupMap.set(groupKey, new Map());
-    const teamMap = groupMap.get(groupKey);
-    const teamKey = sticker.pais;
-    if (!teamMap.has(teamKey)) teamMap.set(teamKey, []);
-    teamMap.get(teamKey).push(sticker);
+  sortStickers(stickers).forEach((sticker) => {
+    if (!groupMap.has(sticker.grupo)) groupMap.set(sticker.grupo, new Map());
+    const teamMap = groupMap.get(sticker.grupo);
+    if (!teamMap.has(sticker.pais)) teamMap.set(sticker.pais, []);
+    teamMap.get(sticker.pais).push(sticker);
   });
 
   // Returns an array of section HTML strings (one per group) for progressive rendering
-  return [...groupMap.entries()]
-    .map(([groupKey, teamMap]) => {
-      const groupInfo = GROUPS.find((g) => g.letter === groupKey);
-      const groupColor = groupInfo?.color || "#003e7a";
-      const groupLabel =
-        groupKey === "Especiales"
-          ? `${t("especiales")} FWC`
-          : groupKey === "Coca-Cola"
-            ? "Coca-Cola Germany"
-            : `${t("group_letter")} ${groupKey}`;
-
-      const allGroupStickers = [...teamMap.values()].flat();
-      const groupObtained = allGroupStickers.filter((s) => s.obtenido).length;
-
-      const teamPills = groupInfo?.teams
-        ? groupInfo.teams
-            .map((t) => `<span class="team-code-pill">${escapeHtml(t.code)}</span>`)
-            .join("")
-        : "";
-
-      const teamSections = [...teamMap.entries()]
-        .map(([teamKey, teamStickers]) => {
-          const obtained = teamStickers.filter((s) => s.obtenido).length;
-          const first = teamStickers[0];
-          const teamCode = first?.equipoCodigo || "";
-          const teamPages = [...new Set(teamStickers.map(s => s.pagina))].sort((a, b) => a - b);
-          const pageLabel = teamPages.length ? ` <span class="team-header__pages">· ${t("page_abbr")} ${teamPages.join(", ")}</span>` : "";
-
-          return `
-            <div class="team-subsection">
-              <div class="team-header">
-                <div class="team-flag" role="img" aria-label="Bandera de ${escapeHtml(teamKey)}">${getTeamFlagEmoji(teamCode)}</div>
-                <div class="team-header__info">
-                  ${teamCode ? `<span class="team-header__code">${escapeHtml(teamCode)}</span>` : ""}
-                  <span class="team-header__label">${escapeHtml(tCountry(teamCode))}${pageLabel}</span>
-                </div>
-                <span class="team-progress">${obtained} / ${teamStickers.length}</span>
-              </div>
-              <div class="sticker-grid">
-                ${teamStickers.map(renderStickerCard).join("")}
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-
-      return `
-        <section class="board-section">
-          <div class="group-header" style="--group-accent:${groupColor}">
-            <div class="group-header__left">
-              <h2>${escapeHtml(groupLabel)}</h2>
-              ${teamPills ? `<div class="group-codes">${teamPills}</div>` : ""}
-            </div>
-            <span class="team-progress">${groupObtained} / ${allGroupStickers.length}</span>
-          </div>
-          ${teamSections}
-        </section>
-      `;
-    });
+  return [...groupMap.entries()].map(([groupKey, teamMap]) => {
+    const teams = [...teamMap.values()];
+    // Repetidos y especiales son pocos por selección: una sola tira por grupo
+    // evita páginas llenas de cajas casi vacías. Cada cromo lleva su código.
+    const sparse = ["repetidos", "especiales"].includes(state.section) ||
+      ["repetidos", "especiales", "escudos", "team-photos"].includes(state.filter);
+    const merged = sparse && groupKey.length === 1;
+    const color = teams[0][0].colorGrupo;
+    const isGroup = groupKey.length === 1;
+    const all = teams.flat();
+    const isWhole = state.section === "all" && all.length === state.stickers.filter((s) => s.grupo === groupKey).length;
+    const count = isWhole
+      ? `<b data-count="grupo:${escapeHtml(groupKey)}">${all.filter((s) => s.obtenido).length} / ${all.length}</b>`
+      : `<b>${all.length}</b>`;
+    return `
+      <section class="board-section ${merged ? "is-merged" : ""}" data-section-kind="${state.section}" style="--ink:${color};--on:${inkOn(color)}">
+        ${isGroup && !merged ? `
+          <header class="group-header">
+            <h2><span>${t("group_letter")}</span> ${escapeHtml(groupKey)}</h2>
+            ${count}
+          </header>` : ""}
+        <div class="board-section__teams">${merged ? renderTeamStrip(all, `${t("group_letter")} ${groupKey}`) : teams.map(renderTeam).join("")}</div>
+      </section>
+    `;
+  });
 }
 
 // Token used to cancel in-flight progressive renders when a new render starts
@@ -1831,10 +1705,17 @@ function renderCollectionView(stickers) {
   const token = ++_renderToken;
 
   if (!stickers.length) {
+    const narrowed = state.query.trim() || state.filter !== "todos" ||
+      [state.selectedGroup, state.selectedTeam, state.selectedPage].some((value) => value !== "all");
+    const key = narrowed ? "" : state.section === "repetidos" ? "none_duplicates" : state.section === "faltantes" ? "all_done" : "";
     content.innerHTML = `
       <section class="empty-state">
-        <h3>${t("empty.title")}</h3>
-        <p>${t("empty.desc")}</p>
+        <div class="empty-state__slots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h3>${t(key ? `empty.${key}` : "empty.title")}</h3>
+        <p>${t(key ? `empty.${key}_desc` : "empty.desc")}</p>
+        ${narrowed
+          ? `<button type="button" class="btn btn--ink" data-action="clear-filters">${t("clear_filters")}</button>`
+          : `<button type="button" class="btn btn--ink" data-section="all">${t("see_album")}</button>`}
       </section>
     `;
     return;
@@ -1847,18 +1728,10 @@ function renderCollectionView(stickers) {
   } else {
     const groups = groupStickers(stickers, state.viewMode);
     sections = groups.map((group) => {
-      const obtained = group.stickers.filter((sticker) => sticker.obtenido).length;
-      const firstSticker = group.stickers[0];
+      const color = group.accent;
       return `
-        <section class="board-section">
-          <div class="team-header">
-            <div class="team-flag" role="img" aria-label="Bandera de ${escapeHtml(group.label)}">${getTeamFlagEmoji(firstSticker?.equipoCodigo)}</div>
-            <h3>${escapeHtml(group.label)}</h3>
-            <span class="team-progress">${escapeHtml(obtained)} / ${escapeHtml(group.stickers.length)}</span>
-          </div>
-          <div class="sticker-grid">
-            ${group.stickers.map(renderStickerCard).join("")}
-          </div>
+        <section class="board-section" style="--ink:${color};--on:${inkOn(color)}">
+          ${state.viewMode === "page" ? renderTeamStrip(group.stickers, group.label) : renderTeam(group.stickers)}
         </section>
       `;
     });
@@ -1903,111 +1776,93 @@ function renderStatsView(stats) {
   const espPct       = stats.especiales.total ? (stats.especiales.obtenidos / stats.especiales.total * 100) : 0;
   const cokePct      = stats.cocaCola.total   ? (stats.cocaCola.obtenidos   / stats.cocaCola.total   * 100) : 0;
 
-  const panelOverview = `
-    <article class="stats-panel" style="grid-area:overview">
-      <h3>${t("stats.overview")}</h3>
-      <div class="stats-grid">
-        <div class="stats-pill stats-pill--obtained"><span>${t("obtained")}</span><strong>${escapeHtml(stats.obtenidos)}</strong></div>
-        <div class="stats-pill stats-pill--missing"><span>${t("missing")}</span><strong>${escapeHtml(stats.faltantes)}</strong></div>
-        <div class="stats-pill stats-pill--duplicates"><span>${t("duplicates")}</span><strong>${escapeHtml(stats.repetidos)}</strong></div>
-        <div class="stats-pill stats-pill--specials"><span>${t("especiales")}</span><strong>${escapeHtml(stats.especiales.obtenidos)}/${escapeHtml(stats.especiales.total)}</strong></div>
-        <div class="stats-pill stats-pill--coke"><span>Coca-Cola</span><strong>${escapeHtml(stats.cocaCola.obtenidos)}/${escapeHtml(stats.cocaCola.total)}</strong></div>
-        <div class="stats-pill stats-pill--edition"><span>${t("stats.edition_label")}</span><strong>${t("stats.edition")}</strong></div>
-      </div>
-      <div class="stats-note">
-        <strong>${t("stats.completed")}: ${escapeHtml(completionPct)}%</strong>
-        <span>${escapeHtml(stats.obtenidos)} ${t("home.obtained")} · ${escapeHtml(stats.faltantes)} ${t("yet_to_paste")}</span>
-      </div>
-      <div class="stats-category">
-        <h4>${t("stats.by_category")}</h4>
-        <div class="rank-row">
-          <div>
-            <strong>${t("stats.team")}</strong>
-            <span>${escapeHtml(teamObtained)} ${t("stats.of")} ${escapeHtml(teamTotal)}</span>
-          </div>
-          <div class="progress-bar"><span style="width:${teamPct.toFixed(1)}%;background:#003e7a"></span></div>
-        </div>
-        <div class="rank-row">
-          <div>
-            <strong>${t("especiales")} FWC</strong>
-            <span>${escapeHtml(stats.especiales.obtenidos)} ${t("stats.of")} ${escapeHtml(stats.especiales.total)}</span>
-          </div>
-          <div class="progress-bar"><span style="width:${espPct.toFixed(1)}%;background:#0f4c81"></span></div>
-        </div>
-        <div class="rank-row">
-          <div>
-            <strong>Coca-Cola</strong>
-            <span>${escapeHtml(stats.cocaCola.obtenidos)} ${t("stats.of")} ${escapeHtml(stats.cocaCola.total)}</span>
-          </div>
-          <div class="progress-bar"><span style="width:${cokePct.toFixed(1)}%;background:#cc2b24"></span></div>
-        </div>
-      </div>
-    </article>`;
+  // La hoja completa: 48 filas de 20 huecos, más especiales y Coca-Cola.
+  const byCode = new Map();
+  state.stickers.forEach((sticker) => {
+    if (!byCode.has(sticker.equipoCodigo)) byCode.set(sticker.equipoCodigo, []);
+    byCode.get(sticker.equipoCodigo).push(sticker);
+  });
+  const cells = (code) => byCode.get(code).map((sticker) => `<i${sticker.obtenido ? ' class="on"' : ""}></i>`).join("");
+  const sheetRow = (code, group, team, name) => `
+    <button type="button" class="sheet__row" data-action="open-team" data-group="${group}" data-team="${escapeHtml(team)}"
+      aria-label="${escapeHtml(name)}: ${byCode.get(code).filter((s) => s.obtenido).length} ${t("stats.of")} ${byCode.get(code).length}">
+      <span>${escapeHtml(code)}</span><span class="sheet__cells">${cells(code)}</span>
+    </button>`;
+  const sheet = GROUPS.map((group, index) => `
+    <div class="sheet__group" style="--ink:${group.color};--on:${inkOn(group.color)}">
+      <h3>${t("group_letter")} ${group.letter} <small>${stats.byGroup[index].obtenidos} ${t("stats.of")} ${stats.byGroup[index].total}</small></h3>
+      ${group.teams.map((team) => sheetRow(team.code, group.letter, team.country, tCountry(team.code))).join("")}
+    </div>`).join("") + `
+    <div class="sheet__group" style="--ink:#0f4c81;--on:#fdfcf8">
+      <h3>${t("especiales")} FWC <small>${byCode.get("FWC").filter((s) => s.obtenido).length} ${t("stats.of")} 20</small></h3>
+      ${sheetRow("FWC", "Especiales", "all", `${t("especiales")} FWC`)}
+    </div>
+    <div class="sheet__group" style="--ink:#cc2b24;--on:#fdfcf8">
+      <h3>Coca-Cola <small>${stats.cocaCola.obtenidos} ${t("stats.of")} ${stats.cocaCola.total}</small></h3>
+      ${sheetRow("CC", "Coca-Cola", "all", "Coca-Cola")}
+    </div>`;
 
-  const panelGroups = `
-    <article class="stats-panel stats-panel--groups" style="grid-area:groups">
-      <h3>${t("stats.by_group")}</h3>
-      <div class="rank-list">
-        ${stats.byGroup.map(group => `
-          <div class="rank-row">
-            <div>
-              <strong>${escapeHtml(group.label)}</strong>
-              <span>${escapeHtml(group.obtenidos)} ${t("stats.of")} ${escapeHtml(group.total)}</span>
-            </div>
-            <div class="progress-bar"><span style="width:${group.progress.toFixed(1)}%;background:${group.color}"></span></div>
-          </div>
-        `).join("")}
-      </div>
-    </article>`;
-
-  const panelSelections = `
-    <article class="stats-panel stats-panel--selections" style="grid-area:selections">
-      <h3>${t("stats.top_selections")}</h3>
-      <div class="rank-list">
-        ${selectionProgress.map(selection => `
-          <div class="rank-row">
-            <div>
-              <strong>${escapeHtml(selection.label)}</strong>
-              <span>${t("group_letter")} ${escapeHtml(selection.group)} · ${t("page_abbr")} ${escapeHtml(selection.page)}</span>
-            </div>
-            <div class="progress-bar"><span style="width:${selection.progress.toFixed(1)}%;background:${selection.color}"></span></div>
-          </div>
-        `).join("")}
-      </div>
-    </article>`;
-
-  const panelPriority = `
-    <article class="stats-panel" style="grid-area:priority">
-      <h3>${t("stats.priority")}</h3>
-      <div class="stats-kpis">
-        <div class="stats-kpi stats-kpi--selections"><span>${t("stats.selections_100")}</span><strong>${escapeHtml(stats.bySelection.filter(s => s.progress === 100).length)}</strong></div>
-        <div class="stats-kpi stats-kpi--groups"><span>${t("stats.groups_100")}</span><strong>${escapeHtml(stats.byGroup.filter(g => g.progress === 100).length)}</strong></div>
-        <div class="stats-kpi stats-kpi--specials"><span>${t("stats.especiales_pending")}</span><strong>${escapeHtml(stats.especiales.faltantes)}</strong></div>
-        <div class="stats-kpi stats-kpi--coke"><span>${t("stats.coke_pending")}</span><strong>${escapeHtml(stats.cocaCola.faltantes)}</strong></div>
-      </div>
-      <div class="mini-list">
-        <h4>${t("stats.lagging")}</h4>
-        ${bottomSelections.map(selection => `
-          <div class="mini-row">
-            <div>
-              <strong>${escapeHtml(selection.label)}</strong>
-              <span>${escapeHtml(selection.obtenidos)} ${t("stats.of")} ${escapeHtml(selection.total)} · ${t("group_letter")} ${escapeHtml(selection.group)}</span>
-            </div>
-            <em>${escapeHtml(selection.progress.toFixed(1))}%</em>
-          </div>
-        `).join("")}
-      </div>
-    </article>`;
+  const categories = [
+    [t("stats.team"), teamObtained, teamTotal, teamPct, "#1f4fd8"],
+    [t("especiales"), stats.especiales.obtenidos, stats.especiales.total, espPct, "#14121a"],
+    ["Coca-Cola", stats.cocaCola.obtenidos, stats.cocaCola.total, cokePct, "#cc2b24"],
+  ];
 
   content.innerHTML = `
-    <div class="stats-cols">
-      ${panelOverview}
-      ${panelGroups}
-      ${panelSelections}
-      ${panelPriority}
+    <div class="stats">
+      <header class="stats__head">
+        <h1>${t("stats")}</h1>
+        <p class="stats__pct"><b>${escapeHtml(completionPct)}%</b><span>${t("stats.completed")}<br>${t("stats.edition_label")}: ${t("stats.edition")}</span></p>
+        <dl class="stats__line">
+          ${[
+            [t("obtained"), stats.obtenidos],
+            [t("missing"), stats.faltantes],
+            [t("duplicates"), stats.repetidos],
+            [t("especiales"), `${stats.especiales.obtenidos}/${stats.especiales.total}`],
+            ["Coca-Cola", `${stats.cocaCola.obtenidos}/${stats.cocaCola.total}`],
+          ].map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
+        </dl>
+      </header>
+
+      <section class="sheet">
+        <h2>${t("stats.sheet")}</h2>
+        <p>${t("stats.sheet_desc")}</p>
+        <div class="sheet__groups">${sheet}</div>
+      </section>
+
+      <div class="stats__cols">
+        <section>
+          <h2>${t("stats.by_category")}</h2>
+          <ul class="ledger">
+            ${categories.map(([label, got, total, pct, color]) => `
+              <li><span>${escapeHtml(label)}</span><b>${escapeHtml(got)} ${t("stats.of")} ${escapeHtml(total)}</b>
+                <span class="strip" style="--ink:${color}"><span style="width:${pct.toFixed(1)}%"></span></span></li>`).join("")}
+          </ul>
+        </section>
+        <section>
+          <h2>${t("stats.top_selections")}</h2>
+          <ol class="ledger ledger--teams">
+            ${selectionProgress.map((team) => `
+              <li>${flag(team.key)}<span>${escapeHtml(team.label)} <small>${t("group_letter")} ${escapeHtml(team.group)}, ${t("page_abbr")} ${escapeHtml(team.page)}</small></span><b>${escapeHtml(team.progress.toFixed(0))}%</b></li>`).join("")}
+          </ol>
+        </section>
+        <section>
+          <h2>${t("stats.priority")}</h2>
+          <ul class="ledger">
+            <li><span>${t("stats.selections_100")}</span><b>${stats.bySelection.filter((s) => s.progress === 100).length}</b></li>
+            <li><span>${t("stats.groups_100")}</span><b>${stats.byGroup.filter((g) => g.progress === 100).length}</b></li>
+            <li><span>${t("stats.especiales_pending")}</span><b>${stats.especiales.faltantes}</b></li>
+            <li><span>${t("stats.coke_pending")}</span><b>${stats.cocaCola.faltantes}</b></li>
+          </ul>
+          <h2>${t("stats.lagging")}</h2>
+          <ol class="ledger ledger--teams">
+            ${bottomSelections.map((team) => `
+              <li>${flag(team.key)}<span>${escapeHtml(team.label)} <small>${escapeHtml(team.obtenidos)} ${t("stats.of")} ${escapeHtml(team.total)}, ${t("group_letter")} ${escapeHtml(team.group)}</small></span><b>${escapeHtml(team.progress.toFixed(1))}%</b></li>`).join("")}
+          </ol>
+        </section>
+      </div>
     </div>
   `;
-
 }
 
 function renderApp() {
@@ -2029,13 +1884,12 @@ function renderApp() {
   const stats = computeStats(state.stickers);
   renderOverview(stats);
   renderStatus();
+  renderIndexTabs(stats);
 
   const logoHome = document.querySelector("#logo-home");
   if (logoHome) {
     const isHome = state.section === "inicio";
     logoHome.disabled = isHome;
-    logoHome.classList.toggle("pointer-events-none", isHome);
-    logoHome.classList.toggle("cursor-default", isHome);
   }
 
   document.querySelector("#query-input").value = state.query;
@@ -2061,12 +1915,21 @@ function renderApp() {
   
   controlsPanel.classList.toggle("is-hidden", !isAlbumSection);
   controlsPanel.toggleAttribute("hidden", !isAlbumSection);
+  document.querySelector("#index-tabs").toggleAttribute("hidden", !isAlbumSection);
+  document.body.dataset.view = state.section;
+  if (state.section !== "inicio") unmountHome();
+
+  // La exportación queda a mano justo donde se consulta la lista.
+  const exportMode = { faltantes: ["pdf-missing", "pdf_missing"], repetidos: ["pdf-duplicates", "pdf_duplicates"] }[state.section];
+  document.querySelector("#header-action").innerHTML = exportMode
+    ? `<button type="button" class="btn" data-action="${exportMode[0]}">${icon("pdf")}${t(exportMode[1])}</button>`
+    : "";
 
   if (showHeader) {
     document.querySelector("#section-title").textContent = t(state.section);
-    document.querySelector("#results-count").textContent = `${filtered.length} ${t("stickers_visible")}`;
+    document.querySelector("#results-count").textContent = `${filtered.length} ${t(filtered.length === 1 ? "sticker_visible" : "stickers_visible")}`;
     document.querySelector("#progress-detail").textContent =
-      `${state.stickers.filter(s => s.obtenido).length} / ${state.stickers.length} stickers`;
+      `${stats.obtenidos} / ${stats.total}`;
   }
 
   if (state.section === "inicio") {
@@ -2431,6 +2294,22 @@ async function exportPdf(mode) {
   doc.save(mode === "faltantes" ? t("pdf.filename_missing") : t("pdf.filename_duplicates"));
 }
 
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+function openAlbumAt(group, team) {
+  state.section = "all";
+  state.filter = "todos";
+  state.query = "";
+  state.viewMode = "group";
+  state.selectedGroup = group;
+  state.selectedTeam = team;
+  state.selectedPage = "all";
+  renderApp();
+  scrollToTop();
+}
+
 function bindEvents() {
   // Issue #7: guard against duplicate listener registration if bindEvents() is
   // ever called more than once (e.g. during a hot-reload or re-init).
@@ -2451,8 +2330,7 @@ function bindEvents() {
       const mobileQInput = document.querySelector("#mobile-query-input");
       if (mobileQInput) mobileQInput.value = "";
       renderApp();
-      const mainEl = document.querySelector("main");
-      if (mainEl) mainEl.scrollTop = 0;
+      scrollToTop();
       return;
     }
 
@@ -2463,7 +2341,39 @@ function bindEvents() {
       return;
     }
 
+    const indexTab = event.target.closest("[data-index-group]");
+    if (indexTab) {
+      state.selectedGroup = indexTab.dataset.indexGroup;
+      state.selectedTeam = "all";
+      state.selectedPage = "all";
+      renderApp();
+      const nav = document.querySelector("#index-tabs");
+      nav.querySelector(".is-active")?.focus({ preventScroll: true });
+      // El índice es fijo: al cambiar de grupo se empieza por su primera página.
+      const content = document.querySelector("#collection-content").getBoundingClientRect().top + window.scrollY;
+      const target = content - nav.getBoundingClientRect().bottom;
+      if (window.scrollY > target) window.scrollTo({ top: target, behavior: "instant" });
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action?.dataset.action === "open-team") {
+      openAlbumAt(action.dataset.group, action.dataset.team);
+      return;
+    }
+    if (action?.dataset.action === "open-auth") {
+      openAuthModal();
+      return;
+    }
+    if (action?.dataset.action === "clear-filters") {
+      Object.assign(state, { filter: "todos", query: "", selectedGroup: "all", selectedTeam: "all", selectedPage: "all" });
+      renderApp();
+      return;
+    }
+    if (action?.dataset.action === "pdf-missing" || action?.dataset.action === "pdf-duplicates") {
+      await exportPdf(action.dataset.action === "pdf-missing" ? "faltantes" : "repetidos");
+      return;
+    }
     if (action?.dataset.action === "toggle-sticker") {
       await updateSticker(action.dataset.stickerId, applyStickerClick);
       return;
@@ -2474,7 +2384,7 @@ function bindEvents() {
       return;
     }
 
-    if (event.target.closest("#lang-toggle")) {
+    if (event.target.closest("[data-lang-toggle]")) {
       state.lang = state.lang === "es" ? "en" : "es";
       // Issue #8: guard against localStorage being unavailable.
       try { localStorage.setItem("panini-lang", state.lang); } catch (_) {}
@@ -2535,12 +2445,15 @@ function bindEvents() {
     }
   });
 
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !document.querySelector("#auth-modal").hidden) closeAuthModal();
+  });
+
   // Logo → home
   document.querySelector("#logo-home")?.addEventListener("click", () => {
     state.section = "inicio";
     renderApp();
-    const mainEl = document.querySelector("main");
-    if (mainEl) mainEl.scrollTop = 0;
+    scrollToTop();
   });
 
   document.querySelector("#query-input").addEventListener("input", (event) => {
@@ -2548,8 +2461,7 @@ function bindEvents() {
     // Auto-navigate to album when searching from home or stats
     if (state.query.trim() && ["inicio", "stats"].includes(state.section)) {
       state.section = "all";
-      const mainEl = document.querySelector("main");
-      if (mainEl) mainEl.scrollTop = 0;
+      scrollToTop();
     }
     renderApp();
   });
@@ -2572,8 +2484,7 @@ function bindEvents() {
     state.query = event.target.value;
     if (state.query.trim() && ["inicio", "stats"].includes(state.section)) {
       state.section = "all";
-      const mainEl = document.querySelector("main");
-      if (mainEl) mainEl.scrollTop = 0;
+      scrollToTop();
     }
     renderApp();
   });
@@ -2629,6 +2540,9 @@ function bindEvents() {
 }
 
 async function hydrateApp() {
+  document.body.insertAdjacentHTML("afterbegin", artSprite());
+  document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
+  document.querySelector("#sort-panel").open = window.matchMedia("(min-width: 768px)").matches;
   loadViewState();   // always resets section to "inicio"
   bindEvents();
   renderApp();       // instant first paint — home page, no flash of stale HTML

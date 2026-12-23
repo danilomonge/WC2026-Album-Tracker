@@ -30,6 +30,9 @@ This project is not affiliated with, sponsored by, or endorsed by Panini or FIFA
 - Full Spanish and English application interface.
 - PDF export for missing and duplicate lists using `jsPDF`.
 - Immediate first render and progressive collection rendering for the complete catalog.
+- Printed-album interface: the home page is an album whose double pages turn with the scroll and show the user's real progress; the album view lays each team out as its double page (10 + 10 slots).
+- Static, fully unfolded home page for `prefers-reduced-motion` and very short screens.
+- Self-hosted fonts and flags; no Google Fonts requests.
 - Precompiled Tailwind CSS; the published application does not depend on the Tailwind CDN runtime.
 
 ## Catalog
@@ -75,6 +78,8 @@ index.html
   -> tailwind.css + styles.css
   -> app.js
        -> data.js (static catalog)
+       -> album-art.js (inks, generic kits, invented crests, icons)
+       -> home-album.js (home page and page-turn scroll)
        -> @supabase/supabase-js@2.50.0 (esm.sh)
        -> jspdf@4.2.1 (esm.sh, loaded only for export)
        -> Supabase Auth + public.user_sticker_progress
@@ -112,7 +117,7 @@ Open [http://localhost:5500](http://localhost:5500).
 | Command | Purpose |
 | --- | --- |
 | `npm run build:css` | Compiles `tailwind.input.css` into `tailwind.css`. |
-| `npm test` | Runs the 24 unit and asset-contract tests with `node:test`. |
+| `npm test` | Runs the 28 unit and asset-contract tests with `node:test`. |
 | `node serve.mjs` | Serves the SPA locally on port 5500. |
 
 When Tailwind classes in `index.html` or `app.js` change, include the regenerated `tailwind.css` in the commit.
@@ -169,8 +174,12 @@ GitHub Pages publishes the static contents of `main` from `/ (root)`. The requir
 index.html
 app.js
 data.js
+album-art.js
+home-album.js
 styles.css
 tailwind.css
+art/
+fonts/
 wc26-ball-premium.png
 favicon-32x32.png
 favicon.ico
@@ -189,11 +198,14 @@ The repository brand uses `wc26-ball-premium.png`. GitHub does not provide a sep
 | --- | --- |
 | `index.html` | SPA shell, authentication modal, and CSP. |
 | `app.js` | State, UI, i18n, authentication, synchronization, statistics, and PDF export. |
+| `album-art.js` | Generic artwork: ink pairs, kits, crests, pitch motifs, and icons. No official emblems, portraits, or typefaces. |
+| `home-album.js` | Home page markup and the scroll-driven album. |
+| `art/`, `fonts/` | Halftone screen, flags (MIT, `country-flag-icons`), and OFL fonts (Bowlby One, Sofia Sans Condensed) with their licenses. |
 | `data.js` | Fixed catalog of 992 stickers and album metadata. |
 | `tailwind.input.css`, `tailwind.css` | Tailwind 4 source (theme tokens included) and compiled output. |
 | `styles.css` | Custom component and visual styles. |
 | `serve.mjs` | Minimal local server with path-traversal protection. |
-| `tests/app.test.js`, `tests/favicon.test.js` | 24 tests covering catalog behavior, the sticker write queue, security/auth recovery helpers, and branding assets. |
+| `tests/app.test.js`, `tests/album-art.test.js`, `tests/favicon.test.js` | 28 tests covering catalog behavior, the sticker write queue, security/auth recovery helpers, album artwork, and branding assets. |
 | `supabase/schema.sql` | Required schema and RLS for new deployments. |
 | `.github/workflows/ci.yml` | Automated checks for contributions. |
 | `CONTRIBUTING.md` | Contribution workflow and acceptance criteria. |

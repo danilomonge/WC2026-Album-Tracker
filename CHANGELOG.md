@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Redesigned the whole interface as a printed sticker album: flat inks, halftone, numbered die-cut slots, and stickers that land in place when marked.
+- The home page is now an album whose pages turn with the scroll and show real progress; group tabs double as navigation and per-group counters.
+- PDF exports, reset, and language are now reachable on every screen size (they were hidden below 1280 px).
+- Self-hosted fonts and flags; removed Google Fonts from the page and the CSP.
+- Corrected the group-stage match count (72, not 48) and the round-of-32 description; removed the "Panini Official" label and added a non-affiliation notice.
+- Switching sections now returns to the top of the page.
 - Translated repository documentation and contribution templates into English.
 - Refreshed hosted-instance security audit notes and test-count documentation.
 - Migrated the CSS build to Tailwind CSS 4: the theme now lives in `tailwind.input.css`, and Google's font CSS is loaded into a low cascade layer so the page renders exactly as before.
