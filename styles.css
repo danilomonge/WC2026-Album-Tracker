@@ -161,6 +161,7 @@ button { color: inherit; }
 .mobile-sync-dot[data-state="offline"] { display: none; }
 .mobile-sync-dot[data-state="synced"] { background: #0b8a43; }
 .mobile-sync-dot[data-state="syncing"] { background: var(--red); }
+.mobile-sync-dot[data-state="error"] { background: var(--paper); border-color: var(--red); }
 
 .search-panel {
   position: fixed;
