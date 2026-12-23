@@ -6,6 +6,7 @@ import {
   applyStickerClick,
   applyStickerCorrection,
   computeStats,
+  createLatestWinsQueue,
   escapeHtml,
   filterStickers,
   mergeCatalogWithProgress,
@@ -288,4 +289,62 @@ test("INITIAL_SESSION no consume un enlace recovery antes de confirmar la sesion
   assert.equal(isConfirmedRecoveryEvent("INITIAL_SESSION", session, true), false);
   assert.equal(isConfirmedRecoveryEvent("SIGNED_IN", session, true), true);
   assert.equal(isConfirmedRecoveryEvent("PASSWORD_RECOVERY", session, false), true);
+});
+
+function deferredWriter() {
+  const calls = [];
+  const writer = (value) =>
+    new Promise((resolve, reject) => {
+      calls.push({ value, resolve, reject });
+    });
+  return { calls, writer };
+}
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test("la cola de guardado envia una sola escritura por cromo y la ultima gana", async () => {
+  const { calls, writer } = deferredWriter();
+  const queue = createLatestWinsQueue(writer);
+
+  const first = queue.enqueue("MEX1", { repetidos: 0 });
+  const second = queue.enqueue("MEX1", { repetidos: 1 });
+  const third = queue.enqueue("MEX1", { repetidos: 2 });
+  await flush();
+
+  // Mientras la primera escritura sigue en vuelo no se lanza ninguna otra.
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].value, { repetidos: 0 });
+
+  calls[0].resolve(true);
+  await flush();
+
+  // Los toques intermedios se fusionan: solo se envia el estado mas reciente.
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].value, { repetidos: 2 });
+
+  calls[1].resolve(true);
+  assert.deepEqual(await Promise.all([first, second, third]), [true, true, true]);
+  assert.equal(queue.size, 0);
+});
+
+test("la cola de guardado no bloquea cromos distintos y se recupera de errores", async () => {
+  const { calls, writer } = deferredWriter();
+  const queue = createLatestWinsQueue(writer);
+
+  const mex = queue.enqueue("MEX1", "a");
+  const ger = queue.enqueue("GER1", "b");
+  await flush();
+  assert.equal(calls.length, 2);
+
+  calls[0].reject(new Error("network"));
+  calls[1].resolve(false);
+  assert.equal(await mex, false);
+  assert.equal(await ger, false);
+  assert.equal(queue.size, 0);
+
+  const retry = queue.enqueue("MEX1", "c");
+  await flush();
+  assert.equal(calls.length, 3);
+  calls[2].resolve(true);
+  assert.equal(await retry, true);
 });

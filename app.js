@@ -106,6 +106,7 @@ const TRANSLATIONS = {
     "auth.update_hint":"Elige una nueva contraseña para tu cuenta.",
     "auth.confirm_password":"Confirmar contraseña",
     "toast.password_updated":"Contraseña actualizada correctamente.",
+    "card.correct":"Corregir cromo",
     "toast.password_update_error":"No se pudo actualizar la contraseña.",
     "toast.reset_email_sent":"Si existe una cuenta con ese email, recibirás un enlace en tu bandeja de entrada.",
     "toast.reset_email_error":"No pudimos enviar el correo. Verifica el email e inténtalo de nuevo.",
@@ -200,6 +201,7 @@ const TRANSLATIONS = {
     "auth.update_hint":"Choose a new password for your account.",
     "auth.confirm_password":"Confirm password",
     "toast.password_updated":"Password updated successfully.",
+    "card.correct":"Correct sticker",
     "toast.password_update_error":"Could not update password.",
     "toast.reset_email_sent":"If an account exists with that email, you'll receive a reset link in your inbox.",
     "toast.reset_email_error":"Could not send the email. Check the address and try again.",
@@ -1120,7 +1122,69 @@ async function loadRemoteProgress() {
   }
 }
 
-async function persistSticker(sticker) {
+/**
+ * Serializes asynchronous writes per key and coalesces bursts so only the
+ * newest value is written ("latest wins").
+ *
+ * Fast taps on a sticker used to start one network request per tap in
+ * parallel. Requests can complete out of order, so an older upsert or delete
+ * could land last and silently overwrite the newer state in the database
+ * (for example the UI shows +2 duplicates but the database keeps +0).
+ * With this queue, at most one write per key is in flight; while it runs,
+ * further values replace each other and only the latest one is sent next.
+ *
+ * Every enqueue() promise resolves to the result of the write that carried
+ * its value (or a newer value for the same key).
+ */
+export function createLatestWinsQueue(writer) {
+  const entries = new Map();
+
+  async function drain(key, entry) {
+    while (entry.pending) {
+      const { value, waiters } = entry.pending;
+      entry.pending = null;
+      let result = false;
+      try {
+        result = await writer(value);
+      } catch {
+        result = false;
+      }
+      waiters.forEach((resolve) => resolve(result));
+    }
+    entries.delete(key);
+  }
+
+  return {
+    enqueue(key, value) {
+      return new Promise((resolve) => {
+        let entry = entries.get(key);
+        if (!entry) {
+          entry = { pending: null };
+          entries.set(key, entry);
+          entry.pending = { value, waiters: [resolve] };
+          void drain(key, entry);
+          return;
+        }
+        if (entry.pending) {
+          entry.pending.value = value;
+          entry.pending.waiters.push(resolve);
+        } else {
+          entry.pending = { value, waiters: [resolve] };
+        }
+      });
+    },
+    get size() {
+      return entries.size;
+    },
+  };
+}
+
+const _stickerWriteQueue = createLatestWinsQueue(
+  ({ sticker, userId }) => persistSticker(sticker, userId),
+);
+let _activeStickerWrites = 0;
+
+async function persistSticker(sticker, expectedUserId = state.session?.user?.id) {
   if (!state.session || !state.supabase) {
     showToast(t("toast.sign_in_required"));
     return false;
@@ -1128,6 +1192,13 @@ async function persistSticker(sticker) {
 
   if (!validateStickerId(sticker.id)) {
     showToast(t("toast.invalid_sticker"));
+    return false;
+  }
+
+  // A queued write belongs to the account that made the change. If the user
+  // signed out or switched accounts before it ran, drop it instead of writing
+  // one account's sticker state into another account.
+  if (state.session.user.id !== expectedUserId) {
     return false;
   }
 
@@ -1142,6 +1213,7 @@ async function persistSticker(sticker) {
     duplicates: sticker.repetidos,
   };
 
+  _activeStickerWrites += 1;
   state.isSyncing = true;
   renderStatus();
 
@@ -1173,7 +1245,10 @@ async function persistSticker(sticker) {
   } catch (e) {
     showToast(t("toast.save_error"));
   } finally {
-    state.isSyncing = false;
+    // Writes for different stickers can overlap; keep the "syncing" indicator
+    // on until the last one finishes.
+    _activeStickerWrites = Math.max(0, _activeStickerWrites - 1);
+    state.isSyncing = _activeStickerWrites > 0;
     renderStatus();
   }
 
@@ -1243,7 +1318,10 @@ async function updateSticker(stickerId, updater) {
     }
   });
 
-  const success = await persistSticker(next);
+  const success = await _stickerWriteQueue.enqueue(stickerId, {
+    sticker: next,
+    userId: state.session.user.id,
+  });
   if (!success) {
     await loadRemoteProgress();
     renderApp();
@@ -1477,7 +1555,7 @@ function renderStickerCard(sticker) {
         </button>
       </article>
       ${sticker.repetidos > 0 ? `<span class="sticker-card__badge">+${escapeHtml(sticker.repetidos)}</span>` : ""}
-      <button type="button" class="sticker-card__remove" data-action="correct-sticker" data-sticker-id="${safeId}" aria-label="Corregir sticker">
+      <button type="button" class="sticker-card__remove" data-action="correct-sticker" data-sticker-id="${safeId}" aria-label="${escapeHtml(t("card.correct"))} ${safeId}">
         <span class="sticker-card__remove-icon"></span>
       </button>
     </div>
