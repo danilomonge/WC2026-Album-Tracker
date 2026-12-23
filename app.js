@@ -52,6 +52,8 @@ const TRANSLATIONS = {
     all_pages:"Todas las páginas", page_abbr:"Pág.", page_full:"Página",
     // Status / auth
     syncing:"Sincronizando…", synced:"Sincronizado", read_only:"Solo lectura", sign_in:"Iniciar sesión",
+    "status.signed_out":"Sin sesión · solo lectura", "status.cloud_unavailable":"Sin conexión con la nube · solo lectura",
+    "status.sync_error":"Error al sincronizar · reintenta",
     search_placeholder:"Buscar país, jugador, número…",
     "banner.file_protocol":"Abre la app desde un servidor (http://localhost o GitHub Pages) para iniciar sesión.",
     "banner.not_signed_in":"Modo lectura. Inicia sesión para marcar cromos, generar PDFs y sincronizar tu progreso entre dispositivos.",
@@ -66,7 +68,7 @@ const TRANSLATIONS = {
     disclaimer:"Proyecto independiente para coleccionistas. No está afiliado, patrocinado ni respaldado por Panini, FIFA o Coca-Cola; sus marcas pertenecen a sus dueños.",
     nav_label:"Secciones", index_label:"Índice por grupo", search_label:"Buscar", close:"Cerrar", sign_out:"Cerrar sesión",
     sort_and_filter:"Ordenar y acotar", tab_all:"Todo", clear_filters:"Quitar filtros", see_album:"Ver el álbum",
-    "card.badge":"Escudo", "card.team_photo":"Foto de equipo", "card.missing":"te falta", "card.owned":"pegado", "card.dupes":"repetidos", "stats.sheet":"Los 992 huecos",
+    "card.badge":"Escudo", "card.team_photo":"Foto de equipo", "card.missing":"te falta", "card.owned":"pegado", "card.dupes":"repetidos", "card.dupe":"repetido", "stats.sheet":"Los 992 huecos",
     "stats.sheet_desc":"Cada fila es una selección y cada cuadro, un cromo. Toca una fila para abrirla en el álbum.",
     "empty.none_duplicates":"Todavía no tienes repetidos","empty.none_duplicates_desc":"Cuando toques un cromo que ya está pegado, aparecerá aquí con la cantidad que te sobra.",
     "empty.all_done":"No te falta ninguno","empty.all_done_desc":"Todos los huecos están llenos.",
@@ -131,6 +133,8 @@ const TRANSLATIONS = {
     "toast.not_found":"No encontramos ese sticker en el catálogo.",
     "toast.reset_success":"Álbum reiniciado.","toast.reset_error":"No se pudo reiniciar el álbum.",
     "toast.no_stickers":"No hay stickers para exportar.",
+    "toast.pdf_error":"No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.",
+    "toast.cloud_unavailable":"No pudimos conectar con la nube. Revisa tu conexión y recarga la página.",
     "toast.reset_session":"Necesitas una sesión activa para reiniciar el álbum.",
     "toast.account_created":"Cuenta creada. Revisa tu correo si te pide confirmar.",
     "toast.signed_in":"Sesión iniciada.","toast.connected_as":"Conectado como","toast.init_error":"No pudimos inicializar la aplicación.",
@@ -153,6 +157,8 @@ const TRANSLATIONS = {
     all_groups:"All groups", group_letter:"Group", all_selections:"All selections",
     all_pages:"All pages", page_abbr:"Pg.", page_full:"Page",
     syncing:"Syncing…", synced:"Synced", read_only:"Read only", sign_in:"Sign in",
+    "status.signed_out":"Not signed in · read only", "status.cloud_unavailable":"Cloud unavailable · read only",
+    "status.sync_error":"Sync failed · try again",
     search_placeholder:"Search country, player, number…",
     "banner.file_protocol":"Open the app from a server (http://localhost or GitHub Pages) to sign in.",
     "banner.not_signed_in":"Read-only mode. Sign in to mark stickers, generate PDFs and sync your progress.",
@@ -165,7 +171,7 @@ const TRANSLATIONS = {
     disclaimer:"Independent project for collectors. Not affiliated with, sponsored by or endorsed by Panini, FIFA or Coca-Cola; their trademarks belong to their owners.",
     nav_label:"Sections", index_label:"Index by group", search_label:"Search", close:"Close", sign_out:"Sign out",
     sort_and_filter:"Sort and narrow down", tab_all:"All", clear_filters:"Clear filters", see_album:"See the album",
-    "card.badge":"Badge", "card.team_photo":"Team photo", "card.missing":"missing", "card.owned":"pasted", "card.dupes":"duplicates", "stats.sheet":"All 992 slots",
+    "card.badge":"Badge", "card.team_photo":"Team photo", "card.missing":"missing", "card.owned":"pasted", "card.dupes":"duplicates", "card.dupe":"duplicate", "stats.sheet":"All 992 slots",
     "stats.sheet_desc":"Each row is a team and each square a sticker. Tap a row to open it in the album.",
     "empty.none_duplicates":"No duplicates yet","empty.none_duplicates_desc":"Tap a sticker you have already pasted and it will show up here with your spare count.",
     "empty.all_done":"Nothing missing","empty.all_done_desc":"Every slot is filled.",
@@ -226,6 +232,8 @@ const TRANSLATIONS = {
     "toast.not_found":"That sticker was not found in the catalog.",
     "toast.reset_success":"Album reset.","toast.reset_error":"Could not reset the album.",
     "toast.no_stickers":"No stickers to export.",
+    "toast.pdf_error":"Could not create the PDF. Check your connection and try again.",
+    "toast.cloud_unavailable":"Could not reach the cloud. Check your connection and reload the page.",
     "toast.reset_session":"You need an active session to reset the album.",
     "toast.account_created":"Account created. Check your email if asked to confirm.",
     "toast.signed_in":"Signed in.","toast.connected_as":"Signed in as","toast.init_error":"Could not initialize the application.",
@@ -238,7 +246,7 @@ const TRANSLATIONS = {
   },
 };
 
-function t(key) {
+export function t(key) {
   return (TRANSLATIONS[state?.lang ?? "es"] ?? TRANSLATIONS.es)[key] ?? TRANSLATIONS.es[key] ?? key;
 }
 
@@ -340,6 +348,10 @@ export const state = {
   selectedTeam: "all",
   selectedPage: "all",
   isSyncing: false,
+  // true when the last load or save against Supabase failed; cleared on the next success.
+  syncError: false,
+  // true when the Supabase SDK could not be loaded (offline, blocked CDN).
+  cloudUnavailable: false,
   config: loadConfig(),
   authSubscription: null,
   googleAuthEnabled: false,
@@ -926,8 +938,10 @@ async function ensureSupabaseClient() {
     ({ createClient } = await import("https://esm.sh/@supabase/supabase-js@2.50.0"));
   } catch {
     console.warn("Could not load Supabase SDK — running in offline mode.");
+    state.cloudUnavailable = true;
     return null;
   }
+  state.cloudUnavailable = false;
   // Supabase project sends password-recovery emails with the implicit flow
   // (tokens in the URL hash: #access_token=...&type=recovery).
   // flowType:'implicit' tells detectSessionInUrl to parse the hash fragment;
@@ -1059,6 +1073,7 @@ function _handleSyncError(err) {
     // invalidation. If it fails, no harm is done because local state is clean.
     try { state.supabase?.auth.signOut(); } catch (_) {}
   } else {
+    state.syncError = true;
     setBannerMessage(t("toast.sync_error"), "warning");
     state.stickers = state.catalog;
   }
@@ -1086,6 +1101,7 @@ async function loadRemoteProgress() {
     if (state.isSyncing && myGeneration === _syncGeneration) {
       console.warn("loadRemoteProgress: timed out after 12 s");
       state.isSyncing = false;
+      state.syncError = true;
       state.stickers = state.catalog;
       setBannerMessage(t("toast.sync_error"), "warning");
       renderApp();
@@ -1105,6 +1121,7 @@ async function loadRemoteProgress() {
       _handleSyncError(error);
     } else {
       state.stickers = mergeCatalogWithProgress(state.catalog, data || []);
+      state.syncError = false;
       // Issue #12: clear any previously-set sync-error banner on successful load
       // so it doesn't remain stuck after a successful retry.
       setBannerMessage("", "success");
@@ -1238,11 +1255,15 @@ async function persistSticker(sticker, expectedUserId = state.session?.user?.id)
         .upsert(payload, { onConflict: "user_id,sticker_id" }));
     }
     if (error) {
+      state.syncError = true;
       showToast(t("toast.save_error"));
     } else {
+      // A successful write does not clear a failed load: only a full reload
+      // (loadRemoteProgress) proves the album on screen matches the cloud.
       success = true;
     }
   } catch (e) {
+    state.syncError = true;
     showToast(t("toast.save_error"));
   } finally {
     // Writes for different stickers can overlap; keep the "syncing" indicator
@@ -1265,7 +1286,9 @@ function patchStickerCard(stickerId, sticker) {
 
   article.classList.toggle("is-owned", sticker.obtenido);
   article.classList.toggle("is-missing", !sticker.obtenido);
-  article.querySelector(".sticker-card__surface")?.setAttribute("aria-label", stickerLabel(sticker));
+  const surface = article.querySelector(".sticker-card__surface");
+  surface?.setAttribute("aria-label", stickerLabel(sticker));
+  surface?.setAttribute("aria-pressed", String(sticker.obtenido));
   article.classList.toggle("has-dupes", sticker.repetidos > 0);
   const badge = article.querySelector(".sticker-card__badge");
   if (badge) badge.textContent = sticker.repetidos > 0 ? `+${sticker.repetidos}` : "";
@@ -1411,6 +1434,20 @@ function renderIndexTabs(stats) {
   }
 }
 
+/**
+ * Decides what the sync indicator shows so it never claims "Synced" when
+ * nothing is being saved. Returns the translation key and the data-state
+ * used by the CSS ("synced" | "syncing" | "offline" | "error").
+ */
+export function syncIndicator({ runtimeAvailable, cloudUnavailable, isSyncing, signedIn, syncError }) {
+  if (!runtimeAvailable) return { key: "read_only", state: "offline" };
+  if (isSyncing) return { key: "syncing", state: "syncing" };
+  if (cloudUnavailable) return { key: "status.cloud_unavailable", state: "error" };
+  if (!signedIn) return { key: "status.signed_out", state: "offline" };
+  if (syncError) return { key: "status.sync_error", state: "error" };
+  return { key: "synced", state: "synced" };
+}
+
 function renderStatus() {
   const authButton = document.querySelector("#auth-trigger");
   const signOutButton = document.querySelector("#sign-out-button");
@@ -1470,24 +1507,20 @@ function renderStatus() {
   }
 
 
-  syncStatus.textContent = state.isSyncing ? t("syncing") : t(state.session ? "synced" : "read_only");
-  syncStatus.dataset.state = state.isSyncing ? "syncing" : state.session ? "synced" : "offline";
+  const indicator = syncIndicator({
+    runtimeAvailable: isAuthRuntimeAvailable(),
+    cloudUnavailable: state.cloudUnavailable,
+    isSyncing: state.isSyncing,
+    signedIn: loggedIn,
+    syncError: state.syncError,
+  });
+  syncStatus.textContent = t(indicator.key);
+  syncStatus.dataset.state = indicator.state;
 
-  // Mobile connection dot — state: "synced" | "syncing" | "offline" | "error"
+  // Mobile connection dot — same state as the text: "synced" | "syncing" | "offline" | "error"
   if (mobileDot) {
-    if (!isAuthRuntimeAvailable()) {
-      mobileDot.dataset.state = "offline";
-      mobileDot.title = "";
-    } else if (state.isSyncing) {
-      mobileDot.dataset.state = "syncing";
-      mobileDot.title = t("syncing");
-    } else if (state.session) {
-      mobileDot.dataset.state = "synced";
-      mobileDot.title = t("synced");
-    } else {
-      mobileDot.dataset.state = "offline";
-      mobileDot.title = "";
-    }
+    mobileDot.dataset.state = indicator.state;
+    mobileDot.title = indicator.state === "offline" ? "" : t(indicator.key);
   }
 }
 
@@ -1520,16 +1553,16 @@ function stickerName(sticker) {
   return sticker.nombre;
 }
 
-function stickerLabel(sticker) {
+export function stickerLabel(sticker) {
   const status = !sticker.obtenido
     ? t("card.missing")
     : sticker.repetidos > 0
-      ? `${t("card.owned")}, ${sticker.repetidos} ${t("card.dupes")}`
+      ? `${t("card.owned")}, ${sticker.repetidos} ${t(sticker.repetidos === 1 ? "card.dupe" : "card.dupes")}`
       : t("card.owned");
   return `${sticker.numero}, ${stickerName(sticker)}: ${status}`;
 }
 
-function renderStickerCard(sticker) {
+export function renderStickerCard(sticker) {
   const classes = [
     "sticker-card",
     sticker.obtenido ? "is-owned" : "is-missing",
@@ -1547,7 +1580,7 @@ function renderStickerCard(sticker) {
   // y el cromo cae encima sin volver a pintar la página.
   return `
     <article class="${classes}" data-sticker-id="${safeId}" data-group="${escapeHtml(sticker.grupo)}" style="--field:${art.field};--r:${tilt(sticker.id)}deg">
-      <button type="button" class="sticker-card__surface" data-action="toggle-sticker" data-sticker-id="${safeId}" aria-label="${escapeHtml(stickerLabel(sticker))}">
+      <button type="button" class="sticker-card__surface" data-action="toggle-sticker" data-sticker-id="${safeId}" aria-pressed="${sticker.obtenido}" aria-label="${escapeHtml(stickerLabel(sticker))}">
         <span class="slot" aria-hidden="true">
           <span class="slot__code">${escapeHtml(code)}</span>
           <b class="slot__num">${position}</b>
@@ -1566,8 +1599,8 @@ function renderStickerCard(sticker) {
 }
 
 const WC2026_VENUES = [
-  { city: "Los Ángeles", country: "USA", capacity: "93 000" },
-  { city: "Nueva York / NJ", country: "USA", capacity: "82 500" },
+  { city: "Los Ángeles", cityEn: "Los Angeles", country: "USA", capacity: "93 000" },
+  { city: "Nueva York / NJ", cityEn: "New York / NJ", country: "USA", capacity: "82 500" },
   { city: "Dallas", country: "USA", capacity: "80 000" },
   { city: "San Francisco", country: "USA", capacity: "75 000" },
   { city: "Seattle", country: "USA", capacity: "69 000" },
@@ -1577,12 +1610,17 @@ const WC2026_VENUES = [
   { city: "Houston", country: "USA", capacity: "72 220" },
   { city: "Boston", country: "USA", capacity: "65 624" },
   { city: "Philadelphia", country: "USA", capacity: "69 176" },
-  { city: "Ciudad de México", country: "MEX", capacity: "87 523" },
+  { city: "Ciudad de México", cityEn: "Mexico City", country: "MEX", capacity: "87 523" },
   { city: "Guadalajara", country: "MEX", capacity: "48 071" },
   { city: "Monterrey", country: "MEX", capacity: "51 350" },
   { city: "Toronto", country: "CAN", capacity: "45 000" },
   { city: "Vancouver", country: "CAN", capacity: "54 500" },
 ];
+
+/** Las sedes con nombre en español tienen su nombre inglés para la vista en inglés. */
+export function localizeVenues(venues, lang) {
+  return venues.map((venue) => ({ ...venue, city: lang === "en" && venue.cityEn ? venue.cityEn : venue.city }));
+}
 
 function renderHomeView(stats) {
   document.querySelector("#collection-content").innerHTML = homeMarkup({
@@ -1592,7 +1630,7 @@ function renderHomeView(stats) {
     signedIn: Boolean(state.session),
     tCountry: (code) => escapeHtml(tCountry(code)),
     t,
-    venues: WC2026_VENUES,
+    venues: localizeVenues(WC2026_VENUES, state.lang),
   });
   mountHome();
 }
@@ -1983,7 +2021,8 @@ async function handleAuthSubmit(event) {
 
   const supabase = await ensureSupabaseClient();
   if (!supabase) {
-    showAuthError(t("toast.login_server"));
+    showAuthError(t(state.cloudUnavailable ? "toast.cloud_unavailable" : "toast.login_server"));
+    renderStatus();
     return;
   }
 
@@ -2188,6 +2227,7 @@ async function handleSignOut() {
   // torn down if the Supabase client itself is replaced.
   state.session = null;
   state.isSyncing = false;
+  state.syncError = false;
   // Bump generation so any in-flight loadRemoteProgress call is abandoned.
   _syncGeneration++;
   state.stickers = state.catalog;
@@ -2228,70 +2268,90 @@ async function handleResetAlbum() {
   showToast(t("toast.reset_success"));
 }
 
-async function exportPdf(mode) {
+const loadJsPdf = () => import("https://esm.sh/jspdf@4.2.1");
+
+/**
+ * Genera y descarga el PDF de faltantes o repetidos. Si jsPDF no carga (sin red,
+ * CDN bloqueado) o falla al generar, avisa con un toast en vez de dejar una
+ * promesa rechazada en silencio. Devuelve true solo si el PDF se guardó.
+ */
+export async function exportPdf(mode, { loadLib = loadJsPdf, notify = showToast } = {}) {
   if (!isAuthRuntimeAvailable()) {
-    showToast(t("toast.export_server"));
-    return;
+    notify(t("toast.export_server"));
+    return false;
   }
 
   if (!state.session) {
     openAuthModal();
-    return;
+    return false;
   }
 
-  const { jsPDF } = await import("https://esm.sh/jspdf@4.2.1");
-  const stickers = sortStickers(
-    filterStickers(state.stickers, {
-      section: mode === "faltantes" ? "faltantes" : "repetidos",
-      filter: mode,
-      query: "",
-      selectedGroup: "all",
-      selectedTeam: "all",
-      selectedPage: "all",
-    }),
-  );
+  // Un doble toque no debe lanzar dos descargas a la vez.
+  if (exportPdf.busy) return false;
+  exportPdf.busy = true;
 
-  const doc = new jsPDF();
-  const dateStamp = new Date().toLocaleString("es-ES");
-  let y = 18;
+  try {
+    const { jsPDF } = await loadLib();
+    const stickers = sortStickers(
+      filterStickers(state.stickers, {
+        section: mode === "faltantes" ? "faltantes" : "repetidos",
+        filter: mode,
+        query: "",
+        selectedGroup: "all",
+        selectedTeam: "all",
+        selectedPage: "all",
+      }),
+    );
 
-  doc.setFontSize(18);
-  doc.text(mode === "faltantes" ? t("pdf.missing_title") : t("pdf.duplicates_title"), 14, y);
-  y += 8;
-  doc.setFontSize(10);
-  doc.text(`${t("pdf.user")}: ${state.session.user.email}`, 14, y);
-  y += 6;
-  doc.text(`${t("pdf.generated")}: ${dateStamp}`, 14, y);
-  y += 8;
+    const doc = new jsPDF();
+    const dateStamp = new Date().toLocaleString("es-ES");
+    let y = 18;
 
-  stickers.forEach((sticker, index) => {
-    if (y > 280) {
-      doc.addPage();
-      y = 18;
+    doc.setFontSize(18);
+    doc.text(mode === "faltantes" ? t("pdf.missing_title") : t("pdf.duplicates_title"), 14, y);
+    y += 8;
+    doc.setFontSize(10);
+    doc.text(`${t("pdf.user")}: ${state.session.user.email}`, 14, y);
+    y += 6;
+    doc.text(`${t("pdf.generated")}: ${dateStamp}`, 14, y);
+    y += 8;
+
+    stickers.forEach((sticker, index) => {
+      if (y > 280) {
+        doc.addPage();
+        y = 18;
+      }
+
+      const line =
+        mode === "faltantes"
+          ? `${sticker.grupo} · ${sticker.pais} · ${sticker.numero} · ${sticker.nombre}`
+          : `${sticker.grupo} · ${sticker.pais} · ${sticker.numero} · ${sticker.nombre} · x${sticker.repetidos}`;
+
+      const wrapped = doc.splitTextToSize(line, 180);
+      if (y + wrapped.length * 6 > 280) {
+        doc.addPage();
+        y = 18;
+      }
+      doc.text(wrapped, 14, y);
+      y += wrapped.length * 6;
+
+      // (removed dead code: condition `index === stickers.length - 1 && stickers.length === 0`
+      //  is logically impossible — the forEach body never executes when length is 0)
+    });
+
+    if (stickers.length === 0) {
+      doc.text(t("toast.no_stickers"), 14, y);
     }
 
-    const line =
-      mode === "faltantes"
-        ? `${sticker.grupo} · ${sticker.pais} · ${sticker.numero} · ${sticker.nombre}`
-        : `${sticker.grupo} · ${sticker.pais} · ${sticker.numero} · ${sticker.nombre} · x${sticker.repetidos}`;
-
-    const wrapped = doc.splitTextToSize(line, 180);
-    if (y + wrapped.length * 6 > 280) {
-      doc.addPage();
-      y = 18;
-    }
-    doc.text(wrapped, 14, y);
-    y += wrapped.length * 6;
-
-    // (removed dead code: condition `index === stickers.length - 1 && stickers.length === 0`
-    //  is logically impossible — the forEach body never executes when length is 0)
-  });
-
-  if (stickers.length === 0) {
-    doc.text(t("toast.no_stickers"), 14, y);
+    doc.save(mode === "faltantes" ? t("pdf.filename_missing") : t("pdf.filename_duplicates"));
+    return true;
+  } catch (error) {
+    console.warn("exportPdf failed:", error);
+    notify(t("toast.pdf_error"));
+    return false;
+  } finally {
+    exportPdf.busy = false;
   }
-
-  doc.save(mode === "faltantes" ? t("pdf.filename_missing") : t("pdf.filename_duplicates"));
 }
 
 function scrollToTop() {
@@ -2523,7 +2583,7 @@ function bindEvents() {
       // Missing null check: ensureSupabaseClient() returns null on file:// or
       // missing config. Guard before dereferencing to avoid TypeError.
       if (!supabase) {
-        showToast(t("toast.login_server"));
+        showToast(t(state.cloudUnavailable ? "toast.cloud_unavailable" : "toast.login_server"));
         return;
       }
       const { error } = await supabase.auth.signInWithOAuth({

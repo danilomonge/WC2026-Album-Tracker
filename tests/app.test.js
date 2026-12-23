@@ -17,6 +17,12 @@ import {
   parseAuthRedirectLocation,
   isConfirmedRecoveryEvent,
   state,
+  syncIndicator,
+  exportPdf,
+  stickerLabel,
+  renderStickerCard,
+  localizeVenues,
+  t,
 } from "../app.js";
 
 test("el dataset usa la edicion Alemania con 12 Coca-Cola y 20 FWC", () => {
@@ -347,4 +353,101 @@ test("la cola de guardado no bloquea cromos distintos y se recupera de errores",
   assert.equal(calls.length, 3);
   calls[2].resolve(true);
   assert.equal(await retry, true);
+});
+
+function withLang(lang, fn) {
+  const previous = state.lang;
+  state.lang = lang;
+  try {
+    return fn();
+  } finally {
+    state.lang = previous;
+  }
+}
+
+test("el indicador de sincronizacion dice el estado real", () => {
+  const base = { runtimeAvailable: true, cloudUnavailable: false, isSyncing: false, signedIn: true, syncError: false };
+
+  assert.deepEqual(syncIndicator(base), { key: "synced", state: "synced" });
+  assert.deepEqual(syncIndicator({ ...base, isSyncing: true }), { key: "syncing", state: "syncing" });
+  // Sin sesion nunca dice "Sincronizado" ni pinta el punto verde.
+  assert.deepEqual(syncIndicator({ ...base, signedIn: false }), { key: "status.signed_out", state: "offline" });
+  // Si el SDK de Supabase no cargo, se dice que no hay nube.
+  assert.deepEqual(
+    syncIndicator({ ...base, signedIn: false, cloudUnavailable: true }),
+    { key: "status.cloud_unavailable", state: "error" },
+  );
+  // Si el ultimo guardado o la carga fallo, tampoco dice "Sincronizado".
+  assert.deepEqual(syncIndicator({ ...base, syncError: true }), { key: "status.sync_error", state: "error" });
+  assert.deepEqual(syncIndicator({ ...base, runtimeAvailable: false }), { key: "read_only", state: "offline" });
+});
+
+test("los textos nuevos del estado y del PDF existen en ambos idiomas", () => {
+  const keys = ["status.signed_out", "status.cloud_unavailable", "status.sync_error", "toast.pdf_error", "toast.cloud_unavailable", "card.dupe"];
+  for (const lang of ["es", "en"]) {
+    withLang(lang, () => {
+      for (const key of keys) assert.notEqual(t(key), key, `${lang}: falta ${key}`);
+    });
+  }
+  assert.notEqual(withLang("es", () => t("status.signed_out")), withLang("en", () => t("status.signed_out")));
+});
+
+test("si jsPDF no carga, la exportacion avisa en vez de fallar en silencio", async () => {
+  const previousSession = state.session;
+  state.session = { user: { id: "u1", email: "fan@example.com" } };
+  const messages = [];
+  try {
+    const ok = await exportPdf("faltantes", {
+      loadLib: async () => { throw new Error("offline"); },
+      notify: (message) => messages.push(message),
+    });
+    assert.equal(ok, false);
+    assert.deepEqual(messages, [t("toast.pdf_error")]);
+
+    // Tras el fallo se puede volver a intentar y, si carga, guarda el PDF.
+    const saved = [];
+    class FakePdf {
+      setFontSize() {}
+      text() {}
+      addPage() {}
+      splitTextToSize(line) { return [line]; }
+      save(name) { saved.push(name); }
+    }
+    const retry = await exportPdf("repetidos", { loadLib: async () => ({ jsPDF: FakePdf }), notify: (m) => messages.push(m) });
+    assert.equal(retry, true);
+    assert.deepEqual(saved, [t("pdf.filename_duplicates")]);
+    assert.equal(messages.length, 1);
+  } finally {
+    state.session = previousSession;
+  }
+});
+
+test("las tarjetas dicen al lector de pantalla si el cromo esta pegado y sus repetidos", () => {
+  const missing = { ...STICKERS.find((s) => s.id === "MEX2"), obtenido: false, repetidos: 0 };
+  const owned = { ...missing, obtenido: true, repetidos: 1 };
+  const many = { ...missing, obtenido: true, repetidos: 3 };
+
+  assert.match(renderStickerCard(missing), /aria-pressed="false"/);
+  assert.match(renderStickerCard(owned), /aria-pressed="true"/);
+
+  withLang("es", () => {
+    assert.equal(stickerLabel(missing), `MEX2, ${missing.nombre}: te falta`);
+    assert.equal(stickerLabel(owned), `MEX2, ${missing.nombre}: pegado, 1 repetido`);
+    assert.equal(stickerLabel(many), `MEX2, ${missing.nombre}: pegado, 3 repetidos`);
+  });
+  withLang("en", () => {
+    assert.equal(stickerLabel(owned), `MEX2, ${missing.nombre}: pasted, 1 duplicate`);
+    assert.equal(stickerLabel(many), `MEX2, ${missing.nombre}: pasted, 3 duplicates`);
+    const badge = STICKERS.find((s) => s.id === "MEX1");
+    assert.match(stickerLabel({ ...badge, obtenido: false, repetidos: 0 }), /^MEX1, Badge: missing$/);
+  });
+});
+
+test("las sedes con nombre en espanol se traducen en ingles", () => {
+  const venues = [
+    { city: "Ciudad de México", cityEn: "Mexico City", country: "MEX" },
+    { city: "Toronto", country: "CAN" },
+  ];
+  assert.deepEqual(localizeVenues(venues, "en").map((v) => v.city), ["Mexico City", "Toronto"]);
+  assert.deepEqual(localizeVenues(venues, "es").map((v) => v.city), ["Ciudad de México", "Toronto"]);
 });
