@@ -35,7 +35,7 @@ const FILTER_LABELS = {
 };
 
 // ─── i18n ────────────────────────────────────────────────────────────────────
-const TRANSLATIONS = {
+export const TRANSLATIONS = {
   es: {
     // Sections
     inicio:"Inicio", all:"Todos los cromos", repetidos:"Mis repetidos",
@@ -52,8 +52,10 @@ const TRANSLATIONS = {
     all_pages:"Todas las páginas", page_abbr:"Pág.", page_full:"Página",
     // Status / auth
     syncing:"Sincronizando…", synced:"Sincronizado", read_only:"Solo lectura", sign_in:"Iniciar sesión",
-    "status.signed_out":"Sin sesión · solo lectura", "status.cloud_unavailable":"Sin conexión con la nube · solo lectura",
-    "status.sync_error":"Error al sincronizar · reintenta",
+    "status.signed_out":"Inicia sesión para guardar tu álbum", "status.cloud_unavailable":"La nube no responde, por ahora solo puedes mirar",
+    "status.sync_error":"No se guardó el último cambio, vuelve a intentarlo",
+    "status.load_error":"No pudimos cargar tu álbum", sync_retry:"Reintentar",
+    "banner.load_error":"No pudimos cargar tu álbum. Para no perder nada, los cromos no se pueden marcar hasta que cargue; usa Reintentar al final de la página.",
     search_placeholder:"Buscar país, jugador, número…",
     "banner.file_protocol":"Abre la app desde un servidor (http://localhost o GitHub Pages) para iniciar sesión.",
     "banner.not_signed_in":"Modo lectura. Inicia sesión para marcar cromos, generar PDFs y sincronizar tu progreso entre dispositivos.",
@@ -126,6 +128,7 @@ const TRANSLATIONS = {
     // Toasts / confirms
     "confirm.reset":"¿Seguro que quieres borrar todo tu progreso sincronizado?",
     "toast.sync_error":"No pudimos sincronizar tu progreso. Intenta de nuevo en unos segundos.",
+    "toast.load_locked":"Tu álbum aún no ha cargado, así que este cambio no se guardaría. Usa Reintentar al final de la página.",
     "toast.sign_in_required":"Inicia sesión para guardar tu progreso.",
     "toast.invalid_sticker":"El identificador del sticker no es válido.",
     "toast.save_error":"No se pudo guardar tu cambio. Intenta de nuevo.",
@@ -141,7 +144,7 @@ const TRANSLATIONS = {
     "toast.use_server":"Usa localhost o GitHub Pages para iniciar sesión.",
     "toast.login_server":"El login requiere abrir la app desde localhost o GitHub Pages.",
     "toast.export_server":"La exportación autenticada requiere localhost o GitHub Pages.",
-    "pdf.missing_title":"Panini 2026 · Faltantes","pdf.duplicates_title":"Panini 2026 · Repetidos",
+    "pdf.missing_title":"Mis faltantes del Panini 2026","pdf.duplicates_title":"Mis repetidos del Panini 2026",
     "pdf.user":"Usuario","pdf.generated":"Generado","pdf.filename_missing":"panini-faltantes-germany.pdf",
     "pdf.filename_duplicates":"panini-repetidos-germany.pdf",
   },
@@ -157,8 +160,10 @@ const TRANSLATIONS = {
     all_groups:"All groups", group_letter:"Group", all_selections:"All selections",
     all_pages:"All pages", page_abbr:"Pg.", page_full:"Page",
     syncing:"Syncing…", synced:"Synced", read_only:"Read only", sign_in:"Sign in",
-    "status.signed_out":"Not signed in · read only", "status.cloud_unavailable":"Cloud unavailable · read only",
-    "status.sync_error":"Sync failed · try again",
+    "status.signed_out":"Sign in to save your album", "status.cloud_unavailable":"The cloud is not responding, view only for now",
+    "status.sync_error":"Your last change was not saved, please try again",
+    "status.load_error":"We couldn't load your album", sync_retry:"Try again",
+    "banner.load_error":"We couldn't load your album. To keep your progress safe, stickers can't be marked until it loads; use Try again at the bottom of the page.",
     search_placeholder:"Search country, player, number…",
     "banner.file_protocol":"Open the app from a server (http://localhost or GitHub Pages) to sign in.",
     "banner.not_signed_in":"Read-only mode. Sign in to mark stickers, generate PDFs and sync your progress.",
@@ -225,6 +230,7 @@ const TRANSLATIONS = {
     "home.stage.final":"Final","home.stage.final_desc":"MetLife Stadium, East Rutherford (NJ), 19 July 2026",
     "confirm.reset":"Are you sure you want to delete all your synced progress?",
     "toast.sync_error":"Could not sync your progress. Please try again in a few seconds.",
+    "toast.load_locked":"Your album hasn't loaded yet, so this change wouldn't be saved. Use Try again at the bottom of the page.",
     "toast.sign_in_required":"Sign in to save your progress.",
     "toast.invalid_sticker":"The sticker ID is not valid.",
     "toast.save_error":"Could not save your change. Please try again.",
@@ -240,7 +246,7 @@ const TRANSLATIONS = {
     "toast.use_server":"Use localhost or GitHub Pages to sign in.",
     "toast.login_server":"Login requires opening the app from localhost or GitHub Pages.",
     "toast.export_server":"Authenticated export requires localhost or GitHub Pages.",
-    "pdf.missing_title":"Panini 2026 · Missing","pdf.duplicates_title":"Panini 2026 · Duplicates",
+    "pdf.missing_title":"My missing Panini 2026 stickers","pdf.duplicates_title":"My Panini 2026 duplicates",
     "pdf.user":"User","pdf.generated":"Generated","pdf.filename_missing":"panini-missing-germany.pdf",
     "pdf.filename_duplicates":"panini-duplicates-germany.pdf",
   },
@@ -350,6 +356,9 @@ export const state = {
   isSyncing: false,
   // true when the last load or save against Supabase failed; cleared on the next success.
   syncError: false,
+  // true mientras falla la carga del álbum desde la nube: la vista muestra el
+  // catálogo vacío, así que no se deja marcar cromos hasta que cargue.
+  loadError: false,
   // true when the Supabase SDK could not be loaded (offline, blocked CDN).
   cloudUnavailable: false,
   config: loadConfig(),
@@ -1072,9 +1081,11 @@ function _handleSyncError(err) {
     // in a logged-out state. The async call is a best-effort server-side token
     // invalidation. If it fails, no harm is done because local state is clean.
     try { state.supabase?.auth.signOut(); } catch (_) {}
+    state.loadError = false;
   } else {
     state.syncError = true;
-    setBannerMessage(t("toast.sync_error"), "warning");
+    state.loadError = true;
+    setBannerMessage(t("banner.load_error"), "warning");
     state.stickers = state.catalog;
   }
 }
@@ -1102,8 +1113,9 @@ async function loadRemoteProgress() {
       console.warn("loadRemoteProgress: timed out after 12 s");
       state.isSyncing = false;
       state.syncError = true;
+      state.loadError = true;
       state.stickers = state.catalog;
-      setBannerMessage(t("toast.sync_error"), "warning");
+      setBannerMessage(t("banner.load_error"), "warning");
       renderApp();
     }
   }, 12_000);
@@ -1122,6 +1134,7 @@ async function loadRemoteProgress() {
     } else {
       state.stickers = mergeCatalogWithProgress(state.catalog, data || []);
       state.syncError = false;
+      state.loadError = false;
       // Issue #12: clear any previously-set sync-error banner on successful load
       // so it doesn't remain stuck after a successful retry.
       setBannerMessage("", "success");
@@ -1313,6 +1326,13 @@ async function updateSticker(stickerId, updater) {
     return;
   }
 
+  // Con la carga fallida la vista es el catálogo vacío: guardar un toque aquí
+  // pisaría en la nube lo que el usuario ya tenía (por ejemplo sus repetidos).
+  if (state.loadError) {
+    showToast(t("toast.load_locked"));
+    return;
+  }
+
   const current = state.stickers.find((item) => item.id === stickerId);
   if (!current) {
     showToast(t("toast.not_found"));
@@ -1439,11 +1459,12 @@ function renderIndexTabs(stats) {
  * nothing is being saved. Returns the translation key and the data-state
  * used by the CSS ("synced" | "syncing" | "offline" | "error").
  */
-export function syncIndicator({ runtimeAvailable, cloudUnavailable, isSyncing, signedIn, syncError }) {
+export function syncIndicator({ runtimeAvailable, cloudUnavailable, isSyncing, signedIn, syncError, loadError = false }) {
   if (!runtimeAvailable) return { key: "read_only", state: "offline" };
   if (isSyncing) return { key: "syncing", state: "syncing" };
   if (cloudUnavailable) return { key: "status.cloud_unavailable", state: "error" };
   if (!signedIn) return { key: "status.signed_out", state: "offline" };
+  if (loadError) return { key: "status.load_error", state: "error" };
   if (syncError) return { key: "status.sync_error", state: "error" };
   return { key: "synced", state: "synced" };
 }
@@ -1503,7 +1524,9 @@ function renderStatus() {
     disabledClasses.forEach(c => authButton.classList.add(c));
     signOutButton.classList.remove("hidden");
     signOutButton.disabled = false;
-    setBannerMessage("", "success");
+    // Con la carga fallida el aviso queda arriba: la vista vacía no es el álbum real.
+    if (state.loadError) setBannerMessage(t("banner.load_error"), "warning");
+    else setBannerMessage("", "success");
   }
 
 
@@ -1513,9 +1536,17 @@ function renderStatus() {
     isSyncing: state.isSyncing,
     signedIn: loggedIn,
     syncError: state.syncError,
+    loadError: state.loadError,
   });
-  syncStatus.textContent = t(indicator.key);
+  // El indicador es una región aria-live: solo se reescribe si cambia, para
+  // que el lector de pantalla no repita el mismo estado en cada render.
+  const statusText = t(indicator.key);
+  if (syncStatus.textContent !== statusText) syncStatus.textContent = statusText;
   syncStatus.dataset.state = indicator.state;
+  syncStatus.setAttribute("aria-busy", String(indicator.state === "syncing"));
+
+  const retryButton = document.querySelector("#sync-retry");
+  if (retryButton) retryButton.hidden = indicator.key !== "status.load_error";
 
   // Mobile connection dot — same state as the text: "synced" | "syncing" | "offline" | "error"
   if (mobileDot) {
@@ -2228,6 +2259,7 @@ async function handleSignOut() {
   state.session = null;
   state.isSyncing = false;
   state.syncError = false;
+  state.loadError = false;
   // Bump generation so any in-flight loadRemoteProgress call is abandoned.
   _syncGeneration++;
   state.stickers = state.catalog;
@@ -2275,6 +2307,19 @@ const loadJsPdf = () => import("https://esm.sh/jspdf@4.2.1");
  * CDN bloqueado) o falla al generar, avisa con un toast en vez de dejar una
  * promesa rechazada en silencio. Devuelve true solo si el PDF se guardó.
  */
+/**
+ * Una línea del PDF escrita como frase, sin puntos medios de separador:
+ * "MEX3 Edson Álvarez (México, grupo A)" y, en repetidos, ", 2 repetidos".
+ */
+export function pdfLine(sticker, mode) {
+  const group = /^[A-L]$/.test(sticker.grupo) ? `${t("group_letter").toLowerCase()} ${sticker.grupo}` : sticker.grupo;
+  const where = sticker.pais === sticker.grupo ? group : `${sticker.pais}, ${group}`;
+  const base = `${sticker.numero} ${sticker.nombre} (${where})`;
+  if (mode === "faltantes") return base;
+  const n = sticker.repetidos;
+  return `${base}, ${n} ${t(n === 1 ? "card.dupe" : "card.dupes")}`;
+}
+
 export async function exportPdf(mode, { loadLib = loadJsPdf, notify = showToast } = {}) {
   if (!isAuthRuntimeAvailable()) {
     notify(t("toast.export_server"));
@@ -2283,6 +2328,12 @@ export async function exportPdf(mode, { loadLib = loadJsPdf, notify = showToast 
 
   if (!state.session) {
     openAuthModal();
+    return false;
+  }
+
+  // Sin el álbum cargado el PDF diría que faltan todos los cromos.
+  if (state.loadError) {
+    notify(t("toast.load_locked"));
     return false;
   }
 
@@ -2322,10 +2373,7 @@ export async function exportPdf(mode, { loadLib = loadJsPdf, notify = showToast 
         y = 18;
       }
 
-      const line =
-        mode === "faltantes"
-          ? `${sticker.grupo} · ${sticker.pais} · ${sticker.numero} · ${sticker.nombre}`
-          : `${sticker.grupo} · ${sticker.pais} · ${sticker.numero} · ${sticker.nombre} · x${sticker.repetidos}`;
+      const line = pdfLine(sticker, mode);
 
       const wrapped = doc.splitTextToSize(line, 180);
       if (y + wrapped.length * 6 > 280) {
@@ -2572,6 +2620,7 @@ function bindEvents() {
 
   document.querySelector("#auth-form").addEventListener("submit", handleAuthSubmit);
   document.querySelector("#forgot-password")?.addEventListener("click", handleForgotPassword);
+  document.querySelector("#sync-retry")?.addEventListener("click", retryRemoteLoad);
 
   document.querySelector("#auth-google")?.addEventListener("click", async () => {
     try {
@@ -2597,6 +2646,19 @@ function bindEvents() {
       console.error("Google OAuth error:", err.message);
     }
   });
+}
+
+// "Reintentar" junto al indicador: vuelve a pedir el álbum a la nube.
+async function retryRemoteLoad() {
+  const button = document.querySelector("#sync-retry");
+  if (state.isSyncing) return;
+  if (button) button.disabled = true;
+  try {
+    await loadRemoteProgress();
+  } finally {
+    if (button) button.disabled = false;
+    renderApp();
+  }
 }
 
 async function hydrateApp() {
