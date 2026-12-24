@@ -144,7 +144,7 @@ button { color: inherit; }
 .search { position: relative; }
 .search input {
   width: 100%;
-  height: 42px;
+  height: 44px;
   padding: 0 10px 0 38px;
   border: 2px solid var(--black);
   border-radius: 0;
@@ -153,9 +153,9 @@ button { color: inherit; }
   color: var(--black);
 }
 .search input::placeholder { color: #56525e; opacity: 1; }
-.search__icon { position: absolute; left: 9px; top: 9px; pointer-events: none; }
+.search__icon { position: absolute; left: 9px; top: 10px; pointer-events: none; }
 .search--bar { display: none; }
-.btn--auth { min-height: 42px; padding: 6px 12px; font-size: 13px; max-width: 150px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; }
+.btn--auth { min-height: 44px; padding: 6px 12px; font-size: 13px; max-width: 150px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-block; }
 .btn--auth.pointer-events-none { opacity: 1; background: var(--paper); color: var(--black); }
 .mobile-sync-dot { width: 11px; height: 11px; margin: 0 4px; border: 2px solid var(--black); border-radius: 50%; background: var(--paper); flex: none; }
 .mobile-sync-dot[data-state="offline"] { display: none; }
@@ -737,7 +737,7 @@ body[data-view="inicio"] .desk { max-width: none; padding: 0; }
     left: calc(100% + 13px);
     top: 0;
     bottom: 0;
-    width: 40px;
+    width: 44px;
     pointer-events: auto;
   }
   .thumbs button { flex: 1; min-height: 24px; background: var(--ink); color: var(--on); font: 400 15px/1 var(--display); border: 2px solid var(--black); border-top: 0; transform: translateX(-6px); transition: transform 0.15s; }
