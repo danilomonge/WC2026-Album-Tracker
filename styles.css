@@ -828,6 +828,9 @@ body[data-view="inicio"] .desk { max-width: none; padding: 0; }
 #stats-summary p { padding: 5px 0; font-size: 18px; }
 #stats-summary b { display: inline-block; min-width: 70px; font: 400 20px/1 var(--display); }
 .sync-status { margin-top: 10px; font-weight: 700; color: var(--desk); }
+.sync-retry { min-height: 44px; font-weight: 700; color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
+.sync-retry:hover { color: var(--desk); }
+.sync-retry:disabled { opacity: 0.55; }
 .backcover__actions { display: flex; flex-direction: column; align-items: flex-start; }
 .line-btn { display: flex; align-items: center; gap: 12px; min-height: 46px; font: 700 18px/1.1 var(--body); text-align: left; }
 .line-btn:hover { color: var(--desk); }
