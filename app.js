@@ -55,7 +55,7 @@ export const TRANSLATIONS = {
     "status.signed_out":"Inicia sesión para guardar tu álbum", "status.cloud_unavailable":"La nube no responde, por ahora solo puedes mirar",
     "status.sync_error":"No se guardó el último cambio, vuelve a intentarlo",
     "status.load_error":"No pudimos cargar tu álbum", sync_retry:"Reintentar",
-    "banner.load_error":"No pudimos cargar tu álbum. Para no perder nada, los cromos no se pueden marcar hasta que cargue; usa Reintentar al final de la página.",
+    "banner.load_error":"No pudimos cargar tu álbum. Para no perder nada, no se puede marcar ni borrar nada hasta que cargue.",
     search_placeholder:"Buscar país, jugador, número…",
     "banner.file_protocol":"Abre la app desde un servidor (http://localhost o GitHub Pages) para iniciar sesión.",
     "banner.not_signed_in":"Modo lectura. Inicia sesión para marcar cromos, generar PDFs y sincronizar tu progreso entre dispositivos.",
@@ -128,7 +128,7 @@ export const TRANSLATIONS = {
     // Toasts / confirms
     "confirm.reset":"¿Seguro que quieres borrar todo tu progreso sincronizado?",
     "toast.sync_error":"No pudimos sincronizar tu progreso. Intenta de nuevo en unos segundos.",
-    "toast.load_locked":"Tu álbum aún no ha cargado, así que este cambio no se guardaría. Usa Reintentar al final de la página.",
+    "toast.load_locked":"Tu álbum aún no ha cargado, así que este cambio no se guardaría. Usa Reintentar en el aviso de arriba.",
     "toast.sign_in_required":"Inicia sesión para guardar tu progreso.",
     "toast.invalid_sticker":"El identificador del sticker no es válido.",
     "toast.save_error":"No se pudo guardar tu cambio. Intenta de nuevo.",
@@ -163,7 +163,7 @@ export const TRANSLATIONS = {
     "status.signed_out":"Sign in to save your album", "status.cloud_unavailable":"The cloud is not responding, view only for now",
     "status.sync_error":"Your last change was not saved, please try again",
     "status.load_error":"We couldn't load your album", sync_retry:"Try again",
-    "banner.load_error":"We couldn't load your album. To keep your progress safe, stickers can't be marked until it loads; use Try again at the bottom of the page.",
+    "banner.load_error":"We couldn't load your album. To keep your progress safe, nothing can be marked or deleted until it loads.",
     search_placeholder:"Search country, player, number…",
     "banner.file_protocol":"Open the app from a server (http://localhost or GitHub Pages) to sign in.",
     "banner.not_signed_in":"Read-only mode. Sign in to mark stickers, generate PDFs and sync your progress.",
@@ -230,7 +230,7 @@ export const TRANSLATIONS = {
     "home.stage.final":"Final","home.stage.final_desc":"MetLife Stadium, East Rutherford (NJ), 19 July 2026",
     "confirm.reset":"Are you sure you want to delete all your synced progress?",
     "toast.sync_error":"Could not sync your progress. Please try again in a few seconds.",
-    "toast.load_locked":"Your album hasn't loaded yet, so this change wouldn't be saved. Use Try again at the bottom of the page.",
+    "toast.load_locked":"Your album hasn't loaded yet, so this change wouldn't be saved. Use Try again in the notice above.",
     "toast.sign_in_required":"Sign in to save your progress.",
     "toast.invalid_sticker":"The sticker ID is not valid.",
     "toast.save_error":"Could not save your change. Please try again.",
@@ -325,15 +325,29 @@ function applyStaticTranslations() {
     el.setAttribute("aria-label", t(el.dataset.i18nLabel));
     if (el.tagName === "BUTTON") el.title = t(el.dataset.i18nLabel);
   });
-  // El botón de idioma ofrece el otro idioma, escrito en ese idioma.
-  const other = state.lang === "es" ? ["en", "EN", "Switch to English"] : ["es", "ES", "Cambiar a español"];
+  // Los dos botones de idioma ofrecen el otro idioma, escrito en ese idioma.
+  const other = languageSwitch(state.lang);
   document.querySelectorAll(".tool[data-lang-toggle]").forEach((el) => {
-    el.innerHTML = `<span lang="${other[0]}">${other[1]}</span>`;
-    el.setAttribute("aria-label", other[2]);
-    el.title = other[2];
+    el.innerHTML = `<span lang="${other.lang}">${other.short}</span>`;
+    el.setAttribute("aria-label", other.label);
+    el.title = other.label;
   });
   const langLabel = document.querySelector("#lang-label");
-  if (langLabel) langLabel.textContent = state.lang === "es" ? "Español → English" : "English → Español";
+  if (langLabel) {
+    langLabel.textContent = other.label;
+    langLabel.lang = other.lang;
+  }
+}
+
+/**
+ * El idioma al que lleva el botón, con su nombre en ese mismo idioma, para que
+ * quien no lee el actual encuentre el suyo: "Switch to English" desde español
+ * y "Cambiar a español" desde inglés, sin flechas ni separadores.
+ */
+export function languageSwitch(lang) {
+  return lang === "en"
+    ? { lang: "es", short: "ES", label: "Cambiar a español" }
+    : { lang: "en", short: "EN", label: "Switch to English" };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -837,10 +851,17 @@ function getPageOptions() {
   return [...pages].sort((left, right) => left - right);
 }
 
-function setBannerMessage(message, tone = "muted") {
+// El aviso de arriba; con la carga fallida lleva su propio "Reintentar" para
+// que en el móvil no haya que bajar hasta el final de la página.
+function setBannerMessage(message, tone = "muted", { retry = false } = {}) {
   const banner = document.querySelector("#read-only-banner");
+  const text = banner.querySelector("#banner-text");
+  const retryButton = banner.querySelector("#banner-retry");
   banner.dataset.tone = tone;
-  banner.textContent = message;
+  // Sin mensaje no se ve; el atributo hidden lo maneja renderApp según la sección.
+  banner.dataset.empty = String(!message);
+  if (text.textContent !== message) text.textContent = message;
+  if (retryButton) retryButton.hidden = !(retry && message);
 }
 
 function showToast(message) {
@@ -1085,7 +1106,7 @@ function _handleSyncError(err) {
   } else {
     state.syncError = true;
     state.loadError = true;
-    setBannerMessage(t("banner.load_error"), "warning");
+    setBannerMessage(t("banner.load_error"), "warning", { retry: true });
     state.stickers = state.catalog;
   }
 }
@@ -1115,7 +1136,7 @@ async function loadRemoteProgress() {
       state.syncError = true;
       state.loadError = true;
       state.stickers = state.catalog;
-      setBannerMessage(t("banner.load_error"), "warning");
+      setBannerMessage(t("banner.load_error"), "warning", { retry: true });
       renderApp();
     }
   }, 12_000);
@@ -1525,7 +1546,7 @@ function renderStatus() {
     signOutButton.classList.remove("hidden");
     signOutButton.disabled = false;
     // Con la carga fallida el aviso queda arriba: la vista vacía no es el álbum real.
-    if (state.loadError) setBannerMessage(t("banner.load_error"), "warning");
+    if (state.loadError) setBannerMessage(t("banner.load_error"), "warning", { retry: true });
     else setBannerMessage("", "success");
   }
 
@@ -2268,14 +2289,20 @@ async function handleSignOut() {
   renderApp();
 }
 
-async function handleResetAlbum() {
+export async function resetAlbum({ confirm = (message) => window.confirm(message), notify = showToast } = {}) {
   if (!state.session || !state.supabase) {
-    showToast(t("toast.reset_session"));
-    return;
+    notify(t("toast.reset_session"));
+    return false;
   }
 
-  if (!window.confirm(t("confirm.reset"))) {
-    return;
+  // Igual que los cromos y los PDF: sin el álbum cargado no se toca la nube.
+  if (state.loadError) {
+    notify(t("toast.load_locked"));
+    return false;
+  }
+
+  if (!confirm(t("confirm.reset"))) {
+    return false;
   }
 
   // Missing error handling: the Supabase call can throw on network errors
@@ -2291,13 +2318,14 @@ async function handleResetAlbum() {
   }
 
   if (error) {
-    showToast(t("toast.reset_error"));
-    return;
+    notify(t("toast.reset_error"));
+    return false;
   }
 
   state.stickers = state.catalog;
   renderApp();
-  showToast(t("toast.reset_success"));
+  notify(t("toast.reset_success"));
+  return true;
 }
 
 const loadJsPdf = () => import("https://esm.sh/jspdf@4.2.1");
@@ -2539,7 +2567,7 @@ function bindEvents() {
     }
 
     if (event.target.closest("#reset-album")) {
-      await handleResetAlbum();
+      await resetAlbum();
       return;
     }
 
@@ -2620,7 +2648,7 @@ function bindEvents() {
 
   document.querySelector("#auth-form").addEventListener("submit", handleAuthSubmit);
   document.querySelector("#forgot-password")?.addEventListener("click", handleForgotPassword);
-  document.querySelector("#sync-retry")?.addEventListener("click", retryRemoteLoad);
+  document.querySelectorAll("[data-retry-load]").forEach((el) => el.addEventListener("click", retryRemoteLoad));
 
   document.querySelector("#auth-google")?.addEventListener("click", async () => {
     try {
@@ -2648,15 +2676,16 @@ function bindEvents() {
   });
 }
 
-// "Reintentar" junto al indicador: vuelve a pedir el álbum a la nube.
+// "Reintentar" (en el aviso de arriba y junto al indicador): vuelve a pedir el
+// álbum a la nube. Los dos botones se desactivan mientras se reintenta.
 async function retryRemoteLoad() {
-  const button = document.querySelector("#sync-retry");
+  const buttons = [...document.querySelectorAll("[data-retry-load]")];
   if (state.isSyncing) return;
-  if (button) button.disabled = true;
+  buttons.forEach((button) => { button.disabled = true; });
   try {
     await loadRemoteProgress();
   } finally {
-    if (button) button.disabled = false;
+    buttons.forEach((button) => { button.disabled = false; });
     renderApp();
   }
 }
