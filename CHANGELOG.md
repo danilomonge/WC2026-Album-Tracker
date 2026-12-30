@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - Fixed lost sticker updates on fast taps: writes are now queued per sticker so the newest state always reaches Supabase last, and the correction button's label is translated and names its sticker.
 - The sync indicator now tells the real state (signed out, cloud unavailable, sync failed) instead of always saying "Synced"; a failed PDF export shows a message; sticker cards expose `aria-pressed` and a singular/plural duplicate count to screen readers; Spanish venue names are translated in English.
 - Interface text no longer uses middle dots as separators (status lines, PDF titles and PDF rows read as plain sentences). When the album fails to load from the cloud, the sync indicator says so, offers a "Try again" button and is announced to screen readers; sticker taps and PDF exports are blocked with a clear notice until it loads, so an empty view can no longer overwrite saved progress.
+- The search box, the sign-in button and the album's group tabs are now 44 px, a comfortable size for fingers.
 
 ## [1.0.0] - 2026-05-26
 
