@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { STICKERS, ALBUM_METADATA } from "../data.js";
 import {
@@ -24,6 +25,8 @@ import {
   stickerLabel,
   renderStickerCard,
   localizeVenues,
+  languageSwitch,
+  resetAlbum,
   t,
 } from "../app.js";
 
@@ -509,5 +512,55 @@ test("con la carga fallida no se genera un PDF que diga que falta todo", async (
   } finally {
     state.session = previousSession;
     state.loadError = previousLoadError;
+  }
+});
+
+test("con la carga fallida no se puede reiniciar el progreso, con el mismo aviso", async () => {
+  const previous = { session: state.session, supabase: state.supabase, loadError: state.loadError };
+  let deleted = false;
+  state.session = { user: { id: "u1", email: "fan@example.com" } };
+  state.supabase = { from: () => { deleted = true; throw new Error("no debe llamarse"); } };
+  state.loadError = true;
+  const messages = [];
+  let asked = false;
+  try {
+    const ok = await resetAlbum({
+      confirm: () => { asked = true; return true; },
+      notify: (message) => messages.push(message),
+    });
+    assert.equal(ok, false);
+    assert.equal(asked, false, "no se pregunta si se va a bloquear igual");
+    assert.equal(deleted, false);
+    assert.deepEqual(messages, [t("toast.load_locked")]);
+  } finally {
+    Object.assign(state, previous);
+  }
+});
+
+test("el aviso rojo de arriba trae su propio Reintentar", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const banner = html.match(/<div id="read-only-banner"[^>]*>([\s\S]*?)<\/div>/);
+  assert.ok(banner, "falta el aviso de arriba");
+  assert.match(banner[1], /<button id="banner-retry"[^>]*data-retry-load/);
+  // El de la contraportada sigue y usa el mismo manejador.
+  assert.match(html, /<button id="sync-retry"[^>]*data-retry-load/);
+  // Los textos ya no mandan al final de la página.
+  for (const lang of ["es", "en"]) {
+    withLang(lang, () => {
+      for (const key of ["banner.load_error", "toast.load_locked"]) {
+        assert.doesNotMatch(t(key), /final de la página|bottom of the page/, `${lang}.${key}`);
+      }
+    });
+  }
+});
+
+test("el selector de idioma ofrece el otro idioma con una frase, sin flechas", () => {
+  assert.deepEqual(languageSwitch("es"), { lang: "en", short: "EN", label: "Switch to English" });
+  assert.deepEqual(languageSwitch("en"), { lang: "es", short: "ES", label: "Cambiar a español" });
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const button = html.match(/<button id="lang-toggle"[\s\S]*?<\/button>/);
+  assert.ok(button, "falta el boton de idioma de la contraportada");
+  for (const text of [languageSwitch("es").label, languageSwitch("en").label, button[0]]) {
+    assert.doesNotMatch(text, /\u2192|\u2190|\u21c4|->/);
   }
 });

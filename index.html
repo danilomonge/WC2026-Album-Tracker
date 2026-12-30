@@ -73,7 +73,7 @@
           <div id="header-action"></div>
         </header>
 
-        <div id="read-only-banner" class="banner" data-tone="muted"></div>
+        <div id="read-only-banner" class="banner" data-tone="muted" data-empty="true"><span id="banner-text"></span> <button id="banner-retry" class="sync-retry" type="button" data-i18n="sync_retry" data-retry-load hidden>Reintentar</button></div>
 
         <nav id="index-tabs" class="index-tabs" data-i18n-label="index_label" aria-label="Índice por grupo" hidden></nav>
 
@@ -117,7 +117,7 @@
           <h2 data-i18n="home.album_title">Mi álbum</h2>
           <div id="stats-summary"></div>
           <p id="sync-status" class="sync-status" aria-live="polite" aria-atomic="true"></p>
-          <button id="sync-retry" class="sync-retry" type="button" data-i18n="sync_retry" hidden>Reintentar</button>
+          <button id="sync-retry" class="sync-retry" type="button" data-i18n="sync_retry" data-retry-load hidden>Reintentar</button>
           <span id="config-status" hidden></span>
         </div>
         <div class="backcover__actions">
@@ -125,7 +125,7 @@
           <button id="download-missing-pdf" class="line-btn" type="button"><span data-icon="pdf"></span><span data-i18n="pdf_missing">PDF de faltantes</span></button>
           <button id="download-repeated-pdf" class="line-btn" type="button"><span data-icon="pdf"></span><span data-i18n="pdf_duplicates">PDF de repetidos</span></button>
           <button id="open-auth" class="line-btn" type="button"><span data-icon="logout"></span><span data-i18n="sign_in_register">Iniciar sesión / registro</span></button>
-          <button id="lang-toggle" class="line-btn" type="button" data-lang-toggle><span data-icon="repetidos"></span><span data-i18n="language">Idioma</span> <span id="lang-label"></span></button>
+          <button id="lang-toggle" class="line-btn" type="button" data-lang-toggle><span data-icon="repetidos"></span><span id="lang-label" lang="en">Switch to English</span></button>
           <button id="reset-album" class="line-btn line-btn--danger" type="button"><span data-icon="close"></span><span data-i18n="reset_progress">Reiniciar progreso</span></button>
         </div>
         <div class="backcover__legal">
