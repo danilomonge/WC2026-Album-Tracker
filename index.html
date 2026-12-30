@@ -116,7 +116,8 @@
         <div class="backcover__stats">
           <h2 data-i18n="home.album_title">Mi álbum</h2>
           <div id="stats-summary"></div>
-          <p id="sync-status" class="sync-status"></p>
+          <p id="sync-status" class="sync-status" aria-live="polite" aria-atomic="true"></p>
+          <button id="sync-retry" class="sync-retry" type="button" data-i18n="sync_retry" hidden>Reintentar</button>
           <span id="config-status" hidden></span>
         </div>
         <div class="backcover__actions">

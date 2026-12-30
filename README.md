@@ -117,7 +117,7 @@ Open [http://localhost:5500](http://localhost:5500).
 | Command | Purpose |
 | --- | --- |
 | `npm run build:css` | Compiles `tailwind.input.css` into `tailwind.css`. |
-| `npm test` | Runs the 33 unit and asset-contract tests with `node:test`. |
+| `npm test` | Runs the 37 unit and asset-contract tests with `node:test`. |
 | `node serve.mjs` | Serves the SPA locally on port 5500. |
 
 When Tailwind classes in `index.html` or `app.js` change, include the regenerated `tailwind.css` in the commit.
@@ -205,7 +205,7 @@ The repository brand uses `wc26-ball-premium.png`. GitHub does not provide a sep
 | `tailwind.input.css`, `tailwind.css` | Tailwind 4 source (theme tokens included) and compiled output. |
 | `styles.css` | Custom component and visual styles. |
 | `serve.mjs` | Minimal local server with path-traversal protection. |
-| `tests/app.test.js`, `tests/album-art.test.js`, `tests/favicon.test.js` | 28 tests covering catalog behavior, the sticker write queue, security/auth recovery helpers, album artwork, and branding assets. |
+| `tests/app.test.js`, `tests/album-art.test.js`, `tests/favicon.test.js` | 37 tests covering catalog behavior, the sticker write queue, security/auth recovery helpers, album artwork, and branding assets. |
 | `supabase/schema.sql` | Required schema and RLS for new deployments. |
 | `.github/workflows/ci.yml` | Automated checks for contributions. |
 | `CONTRIBUTING.md` | Contribution workflow and acceptance criteria. |

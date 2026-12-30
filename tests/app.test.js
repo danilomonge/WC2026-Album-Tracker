@@ -19,6 +19,8 @@ import {
   state,
   syncIndicator,
   exportPdf,
+  pdfLine,
+  TRANSLATIONS,
   stickerLabel,
   renderStickerCard,
   localizeVenues,
@@ -450,4 +452,62 @@ test("las sedes con nombre en espanol se traducen en ingles", () => {
   ];
   assert.deepEqual(localizeVenues(venues, "en").map((v) => v.city), ["Mexico City", "Toronto"]);
   assert.deepEqual(localizeVenues(venues, "es").map((v) => v.city), ["Ciudad de México", "Toronto"]);
+});
+
+test("ningun texto de la interfaz usa puntos medios ni barras como separador", () => {
+  for (const [lang, strings] of Object.entries(TRANSLATIONS)) {
+    for (const [key, value] of Object.entries(strings)) {
+      assert.doesNotMatch(String(value), /\u00b7|\u2022| \| /, `${lang}.${key}: "${value}"`);
+    }
+  }
+});
+
+test("si la carga del album falla, el indicador lo dice y ofrece reintentar", () => {
+  const base = { runtimeAvailable: true, cloudUnavailable: false, isSyncing: false, signedIn: true, syncError: true };
+  assert.deepEqual(syncIndicator({ ...base, loadError: true }), { key: "status.load_error", state: "error" });
+  // Mientras se reintenta se ve "Sincronizando", no el error.
+  assert.deepEqual(syncIndicator({ ...base, loadError: true, isSyncing: true }), { key: "syncing", state: "syncing" });
+  // Un guardado fallido sin error de carga sigue siendo un error de sincronizacion.
+  assert.deepEqual(syncIndicator(base), { key: "status.sync_error", state: "error" });
+  for (const lang of ["es", "en"]) {
+    withLang(lang, () => {
+      for (const key of ["status.load_error", "sync_retry", "banner.load_error", "toast.load_locked"]) {
+        assert.notEqual(t(key), key, `${lang}: falta ${key}`);
+      }
+    });
+  }
+});
+
+test("las lineas del PDF se leen como frase", () => {
+  const mex = { numero: "MEX3", nombre: "Edson Alvarez", pais: "Mexico", grupo: "A", repetidos: 2 };
+  const coke = { numero: "CC6", nombre: "Virgil van Dijk", pais: "Coca-Cola", grupo: "Coca-Cola", repetidos: 1 };
+  withLang("es", () => {
+    assert.equal(pdfLine(mex, "faltantes"), "MEX3 Edson Alvarez (Mexico, grupo A)");
+    assert.equal(pdfLine(mex, "repetidos"), "MEX3 Edson Alvarez (Mexico, grupo A), 2 repetidos");
+    assert.equal(pdfLine(coke, "repetidos"), "CC6 Virgil van Dijk (Coca-Cola), 1 repetido");
+  });
+  withLang("en", () => {
+    assert.equal(pdfLine(mex, "repetidos"), "MEX3 Edson Alvarez (Mexico, group A), 2 duplicates");
+  });
+});
+
+test("con la carga fallida no se genera un PDF que diga que falta todo", async () => {
+  const previousSession = state.session;
+  const previousLoadError = state.loadError;
+  state.session = { user: { id: "u1", email: "fan@example.com" } };
+  state.loadError = true;
+  const messages = [];
+  let loaded = false;
+  try {
+    const ok = await exportPdf("faltantes", {
+      loadLib: async () => { loaded = true; return {}; },
+      notify: (message) => messages.push(message),
+    });
+    assert.equal(ok, false);
+    assert.equal(loaded, false);
+    assert.deepEqual(messages, [t("toast.load_locked")]);
+  } finally {
+    state.session = previousSession;
+    state.loadError = previousLoadError;
+  }
 });
