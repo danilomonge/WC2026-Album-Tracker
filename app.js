@@ -137,7 +137,7 @@ export const TRANSLATIONS = {
     "toast.reset_success":"Álbum reiniciado.","toast.reset_error":"No se pudo reiniciar el álbum.",
     "toast.no_stickers":"No hay stickers para exportar.",
     "toast.pdf_error":"No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.",
-    "toast.cloud_unavailable":"No pudimos conectar con la nube. Revisa tu conexión y recarga la página.",
+    "toast.cloud_unavailable":"No pudimos conectar con la nube. Revisa tu conexión, cierra esta ventana y usa Reintentar en el aviso de arriba.",
     "toast.reset_session":"Necesitas una sesión activa para reiniciar el álbum.",
     "toast.account_created":"Cuenta creada. Revisa tu correo si te pide confirmar.",
     "toast.signed_in":"Sesión iniciada.","toast.connected_as":"Conectado como","toast.init_error":"No pudimos inicializar la aplicación.",
@@ -239,7 +239,7 @@ export const TRANSLATIONS = {
     "toast.reset_success":"Album reset.","toast.reset_error":"Could not reset the album.",
     "toast.no_stickers":"No stickers to export.",
     "toast.pdf_error":"Could not create the PDF. Check your connection and try again.",
-    "toast.cloud_unavailable":"Could not reach the cloud. Check your connection and reload the page.",
+    "toast.cloud_unavailable":"Could not reach the cloud. Check your connection, close this window and use Try again in the notice above.",
     "toast.reset_session":"You need an active session to reset the album.",
     "toast.account_created":"Account created. Check your email if asked to confirm.",
     "toast.signed_in":"Signed in.","toast.connected_as":"Signed in as","toast.init_error":"Could not initialize the application.",
@@ -851,16 +851,31 @@ function getPageOptions() {
   return [...pages].sort((left, right) => left - right);
 }
 
+/**
+ * Dónde va el texto del aviso de arriba. Con la carga fallida (el aviso rojo con
+ * "Reintentar") va en #banner-alert, que tiene role="alert" y lo anuncia el
+ * lector de pantalla en cuanto aparece; los demás avisos van en #banner-text,
+ * que no se anuncia solo. Uno de los dos queda siempre vacío.
+ */
+export function bannerSlots(message, { retry = false } = {}) {
+  const text = message || "";
+  return retry && text ? { text: "", alert: text } : { text, alert: "" };
+}
+
 // El aviso de arriba; con la carga fallida lleva su propio "Reintentar" para
 // que en el móvil no haya que bajar hasta el final de la página.
 function setBannerMessage(message, tone = "muted", { retry = false } = {}) {
   const banner = document.querySelector("#read-only-banner");
   const text = banner.querySelector("#banner-text");
+  const alert = banner.querySelector("#banner-alert");
   const retryButton = banner.querySelector("#banner-retry");
+  const slots = bannerSlots(message, { retry });
   banner.dataset.tone = tone;
   // Sin mensaje no se ve; el atributo hidden lo maneja renderApp según la sección.
   banner.dataset.empty = String(!message);
-  if (text.textContent !== message) text.textContent = message;
+  // Solo se reescribe si cambia, para que el aviso rojo no se repita en cada render.
+  if (text.textContent !== slots.text) text.textContent = slots.text;
+  if (alert && alert.textContent !== slots.alert) alert.textContent = slots.alert;
   if (retryButton) retryButton.hidden = !(retry && message);
 }
 
@@ -1510,6 +1525,16 @@ export function bannerVisible(section, loadFailed) {
   return loadFailed || !["inicio", "stats"].includes(section);
 }
 
+/**
+ * aria-live del indicador de la contraportada. Con la carga fallida el aviso
+ * rojo de arriba ya lo anuncia (role="alert"), así que el indicador calla para
+ * que el lector de pantalla no diga el mismo fallo dos veces. En los demás
+ * estados (sincronizando, sincronizado, error al guardar) sigue en "polite".
+ */
+export function syncStatusLive(indicatorState, loadFailed) {
+  return loadFailed && indicatorState === "error" ? "off" : "polite";
+}
+
 function currentLoadFailed() {
   return albumLoadFailed({
     runtimeAvailable: isAuthRuntimeAvailable(),
@@ -1598,6 +1623,9 @@ function renderStatus() {
   });
   // El indicador es una región aria-live: solo se reescribe si cambia, para
   // que el lector de pantalla no repita el mismo estado en cada render.
+  // Antes de cambiar el texto: si el aviso rojo de arriba ya anuncia el fallo, este calla.
+  const statusLive = syncStatusLive(indicator.state, currentLoadFailed());
+  if (syncStatus.getAttribute("aria-live") !== statusLive) syncStatus.setAttribute("aria-live", statusLive);
   const statusText = t(indicator.key);
   if (syncStatus.textContent !== statusText) syncStatus.textContent = statusText;
   syncStatus.dataset.state = indicator.state;
