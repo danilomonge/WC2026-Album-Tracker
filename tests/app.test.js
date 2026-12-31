@@ -29,6 +29,8 @@ import {
   resetAlbum,
   albumLoadFailed,
   bannerVisible,
+  bannerSlots,
+  syncStatusLive,
   retryAlbumLoad,
   t,
 } from "../app.js";
@@ -639,5 +641,55 @@ test("un segundo Reintentar mientras el primero sigue no lanza otra carga", asyn
     assert.equal(loads, 2);
   } finally {
     Object.assign(state, previous);
+  }
+});
+
+test("el aviso rojo de carga fallida se anuncia con role=alert y los demas avisos no", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const banner = html.match(/<div id="read-only-banner"[^>]*>([\s\S]*?)<\/div>/);
+  assert.ok(banner, "falta el aviso de arriba");
+  // La region de alerta existe vacia desde el principio, asi el lector la anuncia al llenarse.
+  assert.match(banner[1], /<span id="banner-alert" role="alert"><\/span>/);
+  // El texto de los avisos normales no es una region viva.
+  assert.match(banner[1], /<span id="banner-text"><\/span>/);
+  assert.doesNotMatch(banner[0].match(/<div[^>]*>/)[0], /role=|aria-live/);
+
+  const failure = withLang("es", () => t("banner.load_error"));
+  assert.deepEqual(bannerSlots(failure, { retry: true }), { text: "", alert: failure });
+  const notSigned = withLang("es", () => t("banner.not_signed_in"));
+  assert.deepEqual(bannerSlots(notSigned), { text: notSigned, alert: "" });
+  assert.deepEqual(bannerSlots("", { retry: true }), { text: "", alert: "" });
+  assert.deepEqual(bannerSlots(""), { text: "", alert: "" });
+});
+
+test("con la carga fallida el indicador de abajo calla para no repetir el aviso", () => {
+  const base = { runtimeAvailable: true, cloudUnavailable: false, isSyncing: false, signedIn: true, syncError: false, loadError: false };
+  // "No pudimos cargar tu album" y "La nube no responde": el aviso rojo ya lo dice.
+  for (const failed of [{ ...base, syncError: true, loadError: true }, { ...base, cloudUnavailable: true, signedIn: false }]) {
+    const indicator = syncIndicator(failed);
+    assert.equal(indicator.state, "error");
+    assert.equal(syncStatusLive(indicator.state, albumLoadFailed(failed)), "off");
+  }
+  // Mientras se reintenta, "Sincronizando" si se anuncia.
+  const retrying = { ...base, isSyncing: true, loadError: true };
+  assert.equal(syncStatusLive(syncIndicator(retrying).state, albumLoadFailed(retrying)), "polite");
+  // Sincronizado y error al guardar (sin fallo de carga) siguen anunciandose.
+  assert.equal(syncStatusLive(syncIndicator(base).state, albumLoadFailed(base)), "polite");
+  const saveError = { ...base, syncError: true };
+  assert.equal(syncStatusLive(syncIndicator(saveError).state, albumLoadFailed(saveError)), "polite");
+  const signedOut = { ...base, signedIn: false };
+  assert.equal(syncStatusLive(syncIndicator(signedOut).state, albumLoadFailed(signedOut)), "polite");
+});
+
+test("con la nube caida el inicio de sesion manda a Reintentar, no a recargar", () => {
+  const expected = { es: "Reintentar", en: "Try again" };
+  for (const lang of ["es", "en"]) {
+    withLang(lang, () => {
+      const message = t("toast.cloud_unavailable");
+      assert.doesNotMatch(message, /recarga|reload/i, lang);
+      // Nombra el mismo boton que ensena la pagina en ese idioma.
+      assert.ok(message.includes(t("sync_retry")), lang);
+      assert.equal(t("sync_retry"), expected[lang]);
+    });
   }
 });
