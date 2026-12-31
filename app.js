@@ -1490,6 +1490,35 @@ export function syncIndicator({ runtimeAvailable, cloudUnavailable, isSyncing, s
   return { key: "synced", state: "synced" };
 }
 
+/**
+ * true cuando el álbum no pudo llegar de la nube: o no cargó el SDK de Supabase
+ * ("La nube no responde") o falló la lectura del progreso ("No pudimos cargar
+ * tu álbum"). Los dos casos enseñan el mismo aviso rojo con "Reintentar" y
+ * siguen el mismo camino de reintento.
+ */
+export function albumLoadFailed({ runtimeAvailable, cloudUnavailable, signedIn, loadError }) {
+  if (!runtimeAvailable) return false;
+  return Boolean(cloudUnavailable || (signedIn && loadError));
+}
+
+/**
+ * Si el aviso de arriba se enseña en esta sección. Inicio y Estadísticas lo
+ * ocultan para no tapar la portada, salvo cuando falla la carga: entonces la
+ * vista vacía no es el álbum real y hay que decirlo con su "Reintentar".
+ */
+export function bannerVisible(section, loadFailed) {
+  return loadFailed || !["inicio", "stats"].includes(section);
+}
+
+function currentLoadFailed() {
+  return albumLoadFailed({
+    runtimeAvailable: isAuthRuntimeAvailable(),
+    cloudUnavailable: state.cloudUnavailable,
+    signedIn: !!state.session,
+    loadError: state.loadError,
+  });
+}
+
 function renderStatus() {
   const authButton = document.querySelector("#auth-trigger");
   const signOutButton = document.querySelector("#sign-out-button");
@@ -1532,6 +1561,14 @@ function renderStatus() {
     signOutButton.classList.add("hidden");
     signOutButton.disabled = true;
     setBannerMessage(t("banner.file_protocol"), "warning");
+  } else if (state.cloudUnavailable) {
+    // Sin SDK no hay sesión que mirar: mismo aviso y mismo "Reintentar" que la carga fallida.
+    authButton.textContent = t("sign_in");
+    authButton.disabled = false;
+    disabledClasses.forEach(c => authButton.classList.remove(c));
+    signOutButton.classList.add("hidden");
+    signOutButton.disabled = true;
+    setBannerMessage(t("banner.load_error"), "warning", { retry: true });
   } else if (!state.session) {
     authButton.textContent = t("sign_in");
     authButton.disabled = false;
@@ -1566,8 +1603,9 @@ function renderStatus() {
   syncStatus.dataset.state = indicator.state;
   syncStatus.setAttribute("aria-busy", String(indicator.state === "syncing"));
 
+  // "Reintentar" de la contraportada: en los dos fallos de carga, no mientras se reintenta.
   const retryButton = document.querySelector("#sync-retry");
-  if (retryButton) retryButton.hidden = indicator.key !== "status.load_error";
+  if (retryButton) retryButton.hidden = !currentLoadFailed() || state.isSyncing;
 
   // Mobile connection dot — same state as the text: "synced" | "syncing" | "offline" | "error"
   if (mobileDot) {
@@ -1991,7 +2029,7 @@ function renderApp() {
   // Hide album chrome on home / stats pages
   const isAlbumSection = !["inicio", "stats", "coca-cola"].includes(state.section);
   const showHeader = !["inicio", "stats"].includes(state.section); // show for album sections + coca-cola
-  const showBanner = !["inicio", "stats"].includes(state.section);
+  const showBanner = bannerVisible(state.section, currentLoadFailed());
   
   const albumHeader = document.querySelector("#album-header");
   const readOnlyBanner = document.querySelector("#read-only-banner");
@@ -2676,14 +2714,37 @@ function bindEvents() {
   });
 }
 
+let _retryingLoad = false;
+
+/**
+ * El único camino de reintento, igual que el arranque: primero se conecta con
+ * la nube (vuelve a cargar el SDK si "La nube no responde") y después se pide
+ * el álbum (si "No pudimos cargar tu álbum"). Devuelve false si ya había un
+ * intento en marcha o si este falló.
+ */
+export async function retryAlbumLoad({ connect = ensureSupabaseClient, load = loadRemoteProgress } = {}) {
+  if (state.isSyncing || _retryingLoad) return false;
+  _retryingLoad = true;
+  try {
+    await connect();
+    await load();
+    return true;
+  } catch (error) {
+    console.warn("retryAlbumLoad failed:", error?.message);
+    return false;
+  } finally {
+    _retryingLoad = false;
+  }
+}
+
 // "Reintentar" (en el aviso de arriba y junto al indicador): vuelve a pedir el
 // álbum a la nube. Los dos botones se desactivan mientras se reintenta.
 async function retryRemoteLoad() {
+  if (state.isSyncing || _retryingLoad) return;
   const buttons = [...document.querySelectorAll("[data-retry-load]")];
-  if (state.isSyncing) return;
   buttons.forEach((button) => { button.disabled = true; });
   try {
-    await loadRemoteProgress();
+    await retryAlbumLoad();
   } finally {
     buttons.forEach((button) => { button.disabled = false; });
     renderApp();

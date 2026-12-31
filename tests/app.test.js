@@ -27,6 +27,9 @@ import {
   localizeVenues,
   languageSwitch,
   resetAlbum,
+  albumLoadFailed,
+  bannerVisible,
+  retryAlbumLoad,
   t,
 } from "../app.js";
 
@@ -562,5 +565,79 @@ test("el selector de idioma ofrece el otro idioma con una frase, sin flechas", (
   assert.ok(button, "falta el boton de idioma de la contraportada");
   for (const text of [languageSwitch("es").label, languageSwitch("en").label, button[0]]) {
     assert.doesNotMatch(text, /\u2192|\u2190|\u21c4|->/);
+  }
+});
+
+test("la nube que no responde y la carga fallida cuentan como el mismo fallo de carga", () => {
+  const base = { runtimeAvailable: true, cloudUnavailable: false, signedIn: true, loadError: false };
+  assert.equal(albumLoadFailed(base), false);
+  // "No pudimos cargar tu album"
+  assert.equal(albumLoadFailed({ ...base, loadError: true }), true);
+  // "La nube no responde": sin SDK no hay sesion, pero tambien es un fallo de carga.
+  assert.equal(albumLoadFailed({ ...base, signedIn: false, cloudUnavailable: true }), true);
+  // Sin sesion y con la nube bien no hay nada que reintentar.
+  assert.equal(albumLoadFailed({ ...base, signedIn: false }), false);
+  // Un guardado fallido no es un fallo de carga.
+  assert.equal(albumLoadFailed({ ...base, loadError: false }), false);
+  // Abierta como file:// no hay nube que reintentar.
+  assert.equal(albumLoadFailed({ ...base, runtimeAvailable: false, cloudUnavailable: true }), false);
+  // Los dos estados del indicador son los que ofrecen reintentar.
+  assert.equal(syncIndicator({ ...base, signedIn: false, cloudUnavailable: true, isSyncing: false, syncError: false }).key, "status.cloud_unavailable");
+  assert.equal(syncIndicator({ ...base, loadError: true, isSyncing: false, syncError: true }).key, "status.load_error");
+});
+
+test("Inicio y Estadisticas ensenan el aviso rojo solo cuando falla la carga", () => {
+  for (const section of ["inicio", "stats"]) {
+    assert.equal(bannerVisible(section, false), false, `${section} sin fallo`);
+    assert.equal(bannerVisible(section, true), true, `${section} con fallo`);
+  }
+  // En las secciones del album el aviso se ve siempre, como antes.
+  for (const section of ["todos", "faltantes", "repetidos", "coca-cola"]) {
+    assert.equal(bannerVisible(section, false), true, section);
+  }
+});
+
+test("reintentar sigue el mismo camino en los dos fallos: conectar y luego cargar", async () => {
+  const previous = { cloudUnavailable: state.cloudUnavailable, loadError: state.loadError, isSyncing: state.isSyncing };
+  try {
+    for (const failure of [{ cloudUnavailable: true, loadError: false }, { cloudUnavailable: false, loadError: true }]) {
+      Object.assign(state, failure, { isSyncing: false });
+      const calls = [];
+      const ok = await retryAlbumLoad({
+        connect: async () => { calls.push("connect"); },
+        load: async () => { calls.push("load"); },
+      });
+      assert.equal(ok, true);
+      assert.deepEqual(calls, ["connect", "load"], JSON.stringify(failure));
+    }
+  } finally {
+    Object.assign(state, previous);
+  }
+});
+
+test("un segundo Reintentar mientras el primero sigue no lanza otra carga", async () => {
+  const previous = { isSyncing: state.isSyncing };
+  state.isSyncing = false;
+  let release;
+  let loads = 0;
+  try {
+    const first = retryAlbumLoad({
+      connect: () => new Promise((resolve) => { release = resolve; }),
+      load: async () => { loads += 1; },
+    });
+    assert.equal(await retryAlbumLoad({ connect: async () => {}, load: async () => { loads += 1; } }), false);
+    release();
+    assert.equal(await first, true);
+    assert.equal(loads, 1);
+    // Si el intento falla, el boton queda listo para otro.
+    assert.equal(await retryAlbumLoad({ connect: async () => { throw new Error("offline"); }, load: async () => {} }), false);
+    assert.equal(await retryAlbumLoad({ connect: async () => {}, load: async () => { loads += 1; } }), true);
+    assert.equal(loads, 2);
+    // Mientras ya se sincroniza, no se duplica la peticion.
+    state.isSyncing = true;
+    assert.equal(await retryAlbumLoad({ connect: async () => {}, load: async () => { loads += 1; } }), false);
+    assert.equal(loads, 2);
+  } finally {
+    Object.assign(state, previous);
   }
 });
