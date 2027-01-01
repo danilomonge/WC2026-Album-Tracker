@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 - The search box, the sign-in button and the album's group tabs are now 44 px, a comfortable size for fingers.
 - When the album fails to load, the red notice with its "Try again" button now shows on the home and stats pages too (they used to hide it), and "The cloud is not responding" offers the same "Try again" as "We couldn't load your album": both reconnect to the cloud and then reload the album, like the app does on startup.
 - Screen readers now announce the red "We couldn't load your album" notice as soon as it appears, and the sync indicator below stays quiet in that state so the failure is not read twice. With the cloud down, the sign-in form now points to the "Try again" button in the notice above instead of asking to reload the page.
+- Pressing "Try again" now shows "Syncing…" in the red notice while the album reloads; if it fails again, the notice comes back and screen readers announce it again (it used to stay silent). The sign-in form's "cloud unavailable" message now uses the `auth.error.cloud_unavailable` key like the other sign-in errors, with the same text.
 
 ## [1.0.0] - 2026-05-26
 

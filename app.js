@@ -116,6 +116,7 @@ export const TRANSLATIONS = {
     "auth.error.link_expired":"Este link ha expirado. Solicita uno nuevo desde el formulario.",
     "auth.error.password_mismatch":"Las contraseñas no coinciden.",
     "auth.error.network":"Error de conexión. Comprueba tu internet e inténtalo de nuevo.",
+    "auth.error.cloud_unavailable":"No pudimos conectar con la nube. Revisa tu conexión, cierra esta ventana y usa Reintentar en el aviso de arriba.",
     "home.album_title":"Mi álbum",
     "home.obtained":"obtenidos",
     "home.stage.group":"Fase de grupos",
@@ -137,7 +138,6 @@ export const TRANSLATIONS = {
     "toast.reset_success":"Álbum reiniciado.","toast.reset_error":"No se pudo reiniciar el álbum.",
     "toast.no_stickers":"No hay stickers para exportar.",
     "toast.pdf_error":"No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.",
-    "toast.cloud_unavailable":"No pudimos conectar con la nube. Revisa tu conexión, cierra esta ventana y usa Reintentar en el aviso de arriba.",
     "toast.reset_session":"Necesitas una sesión activa para reiniciar el álbum.",
     "toast.account_created":"Cuenta creada. Revisa tu correo si te pide confirmar.",
     "toast.signed_in":"Sesión iniciada.","toast.connected_as":"Conectado como","toast.init_error":"No pudimos inicializar la aplicación.",
@@ -219,6 +219,7 @@ export const TRANSLATIONS = {
     "auth.error.link_expired":"This link has expired. Please request a new one from the form.",
     "auth.error.password_mismatch":"Passwords do not match.",
     "auth.error.network":"Connection error. Check your internet and try again.",
+    "auth.error.cloud_unavailable":"Could not reach the cloud. Check your connection, close this window and use Try again in the notice above.",
     "home.album_title":"My album",
     "home.obtained":"collected",
     "home.stage.group":"Group stage",
@@ -239,7 +240,6 @@ export const TRANSLATIONS = {
     "toast.reset_success":"Album reset.","toast.reset_error":"Could not reset the album.",
     "toast.no_stickers":"No stickers to export.",
     "toast.pdf_error":"Could not create the PDF. Check your connection and try again.",
-    "toast.cloud_unavailable":"Could not reach the cloud. Check your connection, close this window and use Try again in the notice above.",
     "toast.reset_session":"You need an active session to reset the album.",
     "toast.account_created":"Account created. Check your email if asked to confirm.",
     "toast.signed_in":"Signed in.","toast.connected_as":"Signed in as","toast.init_error":"Could not initialize the application.",
@@ -375,6 +375,10 @@ export const state = {
   loadError: false,
   // true when the Supabase SDK could not be loaded (offline, blocked CDN).
   cloudUnavailable: false,
+  // true mientras corre un "Reintentar" pedido por el usuario: el aviso rojo
+  // dice "Sincronizando…" y vacía su role="alert", para volver a anunciar el
+  // fallo si el intento termina mal.
+  retryPending: false,
   config: loadConfig(),
   authSubscription: null,
   googleAuthEnabled: false,
@@ -856,10 +860,15 @@ function getPageOptions() {
  * "Reintentar") va en #banner-alert, que tiene role="alert" y lo anuncia el
  * lector de pantalla en cuanto aparece; los demás avisos van en #banner-text,
  * que no se anuncia solo. Uno de los dos queda siempre vacío.
+ *
+ * Mientras corre un "Reintentar" (pending con el texto "Sincronizando…"), el
+ * aviso enseña ese texto en #banner-text y deja #banner-alert vacío. Si el
+ * intento falla, el fallo vuelve a #banner-alert y el lector lo anuncia otra vez.
  */
-export function bannerSlots(message, { retry = false } = {}) {
+export function bannerSlots(message, { retry = false, pending = "" } = {}) {
   const text = message || "";
-  return retry && text ? { text: "", alert: text } : { text, alert: "" };
+  if (!retry || !text) return { text, alert: "" };
+  return pending ? { text: pending, alert: "" } : { text: "", alert: text };
 }
 
 // El aviso de arriba; con la carga fallida lleva su propio "Reintentar" para
@@ -869,7 +878,7 @@ function setBannerMessage(message, tone = "muted", { retry = false } = {}) {
   const text = banner.querySelector("#banner-text");
   const alert = banner.querySelector("#banner-alert");
   const retryButton = banner.querySelector("#banner-retry");
-  const slots = bannerSlots(message, { retry });
+  const slots = bannerSlots(message, { retry, pending: state.retryPending ? t("syncing") : "" });
   banner.dataset.tone = tone;
   // Sin mensaje no se ve; el atributo hidden lo maneja renderApp según la sección.
   banner.dataset.empty = String(!message);
@@ -1148,6 +1157,8 @@ async function loadRemoteProgress() {
     if (state.isSyncing && myGeneration === _syncGeneration) {
       console.warn("loadRemoteProgress: timed out after 12 s");
       state.isSyncing = false;
+      // El intento se da por terminado: el aviso rojo vuelve y se anuncia.
+      state.retryPending = false;
       state.syncError = true;
       state.loadError = true;
       state.stickers = state.catalog;
@@ -2139,7 +2150,7 @@ async function handleAuthSubmit(event) {
 
   const supabase = await ensureSupabaseClient();
   if (!supabase) {
-    showAuthError(t(state.cloudUnavailable ? "toast.cloud_unavailable" : "toast.login_server"));
+    showAuthError(t(state.cloudUnavailable ? "auth.error.cloud_unavailable" : "toast.login_server"));
     renderStatus();
     return;
   }
@@ -2726,7 +2737,7 @@ function bindEvents() {
       // Missing null check: ensureSupabaseClient() returns null on file:// or
       // missing config. Guard before dereferencing to avoid TypeError.
       if (!supabase) {
-        showToast(t(state.cloudUnavailable ? "toast.cloud_unavailable" : "toast.login_server"));
+        showToast(t(state.cloudUnavailable ? "auth.error.cloud_unavailable" : "toast.login_server"));
         return;
       }
       const { error } = await supabase.auth.signInWithOAuth({
@@ -2765,15 +2776,33 @@ export async function retryAlbumLoad({ connect = ensureSupabaseClient, load = lo
   }
 }
 
+/**
+ * Cuánto más hay que esperar para que "Sincronizando…" se vea antes de que
+ * vuelva el aviso de fallo. Sin conexión el intento falla en milisegundos y,
+ * sin esta pausa, el aviso parecería no haber hecho nada.
+ */
+export const RETRY_FEEDBACK_MS = 700;
+export function retryFeedbackDelay(elapsedMs, minMs = RETRY_FEEDBACK_MS) {
+  return Math.max(0, minMs - Math.max(0, elapsedMs || 0));
+}
+
 // "Reintentar" (en el aviso de arriba y junto al indicador): vuelve a pedir el
-// álbum a la nube. Los dos botones se desactivan mientras se reintenta.
+// álbum a la nube. Los dos botones se desactivan mientras se reintenta y el
+// aviso dice "Sincronizando…"; si falla otra vez, el aviso rojo vuelve y su
+// role="alert" lo anuncia de nuevo.
 async function retryRemoteLoad() {
   if (state.isSyncing || _retryingLoad) return;
   const buttons = [...document.querySelectorAll("[data-retry-load]")];
   buttons.forEach((button) => { button.disabled = true; });
+  state.retryPending = true;
+  renderStatus();
+  const started = Date.now();
   try {
     await retryAlbumLoad();
+    const wait = currentLoadFailed() ? retryFeedbackDelay(Date.now() - started) : 0;
+    if (wait) await new Promise((resolve) => { setTimeout(resolve, wait); });
   } finally {
+    state.retryPending = false;
     buttons.forEach((button) => { button.disabled = false; });
     renderApp();
   }
