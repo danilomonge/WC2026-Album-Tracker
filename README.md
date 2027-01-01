@@ -205,7 +205,7 @@ The repository brand uses `wc26-ball-premium.png`. GitHub does not provide a sep
 | `tailwind.input.css`, `tailwind.css` | Tailwind 4 source (theme tokens included) and compiled output. |
 | `styles.css` | Custom component and visual styles. |
 | `serve.mjs` | Minimal local server with path-traversal protection. |
-| `tests/app.test.js`, `tests/album-art.test.js`, `tests/favicon.test.js` | 37 tests covering catalog behavior, the sticker write queue, security/auth recovery helpers, album artwork, and branding assets. |
+| `tests/app.test.js`, `tests/album-art.test.js`, `tests/favicon.test.js` | 50 tests covering catalog behavior, the sticker write queue, security/auth recovery helpers, album artwork, and branding assets. |
 | `supabase/schema.sql` | Required schema and RLS for new deployments. |
 | `.github/workflows/ci.yml` | Automated checks for contributions. |
 | `CONTRIBUTING.md` | Contribution workflow and acceptance criteria. |

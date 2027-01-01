@@ -32,6 +32,8 @@ import {
   bannerSlots,
   syncStatusLive,
   retryAlbumLoad,
+  retryFeedbackDelay,
+  RETRY_FEEDBACK_MS,
   t,
 } from "../app.js";
 
@@ -393,7 +395,7 @@ test("el indicador de sincronizacion dice el estado real", () => {
 });
 
 test("los textos nuevos del estado y del PDF existen en ambos idiomas", () => {
-  const keys = ["status.signed_out", "status.cloud_unavailable", "status.sync_error", "toast.pdf_error", "toast.cloud_unavailable", "card.dupe"];
+  const keys = ["status.signed_out", "status.cloud_unavailable", "status.sync_error", "toast.pdf_error", "auth.error.cloud_unavailable", "card.dupe"];
   for (const lang of ["es", "en"]) {
     withLang(lang, () => {
       for (const key of keys) assert.notEqual(t(key), key, `${lang}: falta ${key}`);
@@ -685,11 +687,64 @@ test("con la nube caida el inicio de sesion manda a Reintentar, no a recargar", 
   const expected = { es: "Reintentar", en: "Try again" };
   for (const lang of ["es", "en"]) {
     withLang(lang, () => {
-      const message = t("toast.cloud_unavailable");
+      const message = t("auth.error.cloud_unavailable");
       assert.doesNotMatch(message, /recarga|reload/i, lang);
       // Nombra el mismo boton que ensena la pagina en ese idioma.
       assert.ok(message.includes(t("sync_retry")), lang);
       assert.equal(t("sync_retry"), expected[lang]);
     });
   }
+});
+
+test("un Reintentar que vuelve a fallar vacia el role=alert y lo llena otra vez", () => {
+  for (const lang of ["es", "en"]) {
+    withLang(lang, () => {
+      const failure = t("banner.load_error");
+      const pending = t("syncing");
+      const before = bannerSlots(failure, { retry: true });
+      const during = bannerSlots(failure, { retry: true, pending });
+      const after = bannerSlots(failure, { retry: true });
+      // Antes: el fallo esta en la region de alerta.
+      assert.deepEqual(before, { text: "", alert: failure }, lang);
+      // Durante el intento se ve "Sincronizando..." y la alerta queda vacia...
+      assert.deepEqual(during, { text: pending, alert: "" }, lang);
+      // ...asi, si falla otra vez, la alerta se llena de nuevo y el lector la anuncia.
+      assert.equal(after.alert, failure, lang);
+      assert.notEqual(during.alert, after.alert, lang);
+      // El texto de espera no lleva puntos medios.
+      assert.doesNotMatch(pending, /\u00b7/, lang);
+    });
+  }
+  // Los avisos sin "Reintentar" y el aviso vacio no cambian con el intento en marcha.
+  const notSigned = withLang("es", () => t("banner.not_signed_in"));
+  assert.deepEqual(bannerSlots(notSigned, { pending: "x" }), { text: notSigned, alert: "" });
+  assert.deepEqual(bannerSlots("", { retry: true, pending: "x" }), { text: "", alert: "" });
+});
+
+test("un Reintentar fallido deja ver Sincronizando un momento minimo", () => {
+  assert.equal(RETRY_FEEDBACK_MS, 700);
+  // Sin conexion falla al instante: se espera el tiempo completo.
+  assert.equal(retryFeedbackDelay(0), RETRY_FEEDBACK_MS);
+  assert.equal(retryFeedbackDelay(200), RETRY_FEEDBACK_MS - 200);
+  // Si el intento ya tardo lo suficiente, no se anade espera.
+  assert.equal(retryFeedbackDelay(RETRY_FEEDBACK_MS), 0);
+  assert.equal(retryFeedbackDelay(5000), 0);
+  // Valores raros no alargan la espera por encima del minimo.
+  assert.equal(retryFeedbackDelay(-50), RETRY_FEEDBACK_MS);
+  assert.equal(retryFeedbackDelay(undefined), RETRY_FEEDBACK_MS);
+});
+
+test("el aviso de nube caida del inicio de sesion usa una clave auth.error con el mismo texto", () => {
+  const expected = {
+    es: "No pudimos conectar con la nube. Revisa tu conexión, cierra esta ventana y usa Reintentar en el aviso de arriba.",
+    en: "Could not reach the cloud. Check your connection, close this window and use Try again in the notice above.",
+  };
+  for (const lang of ["es", "en"]) {
+    assert.equal(TRANSLATIONS[lang]["auth.error.cloud_unavailable"], expected[lang], lang);
+    assert.equal(TRANSLATIONS[lang]["toast.cloud_unavailable"], undefined, lang);
+  }
+  const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /toast\.cloud_unavailable/);
+  // Se usa en el envio del formulario y en el boton de Google del mismo formulario.
+  assert.equal(source.match(/t\(state\.cloudUnavailable \? "auth\.error\.cloud_unavailable"/g)?.length, 2);
 });
